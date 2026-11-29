@@ -67,5 +67,5 @@ resource "aws_eks_pod_identity_association" "payment" {
   namespace       = local.payment_namespace
   service_account = local.payment_service_account
   role_arn        = aws_iam_role.payment_runtime.arn
-  depends_on      = [aws_eks_addon.pod_identity_agent, aws_iam_role_policy.payment_dynamodb]
+  depends_on      = [aws_eks_addon.pod_identity_agent, aws_iam_role_policy.payment_dynamodb, aws_iam_role_policy.sqs_runtime]
 }

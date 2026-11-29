@@ -8,6 +8,12 @@ locals {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid      = "ConsumeOperationalEmail"
+        Effect   = "Allow"
+        Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
+        Resource = "arn:aws:sqs:${var.aws_region}:${var.aws_account_id}:${var.project_name}-${environment}-email-operacional-inbox"
+      },
+      {
         Sid      = "WriteEmailFunctionLogs"
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
