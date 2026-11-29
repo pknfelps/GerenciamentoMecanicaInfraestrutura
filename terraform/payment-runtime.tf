@@ -57,6 +57,15 @@ resource "aws_iam_role_policy" "payment_dynamodb" {
           local.payment_table_arns["charges"],
           "${local.payment_table_arns["charges"]}/index/ChargesByOrder"
         ]
+      },
+      {
+        Sid    = "QueryOutboxWork"
+        Effect = "Allow"
+        Action = ["dynamodb:Query"]
+        Resource = [
+          local.payment_table_arns["integration-events"],
+          "${local.payment_table_arns["integration-events"]}/index/OutboxWork"
+        ]
       }
     ]
   })
