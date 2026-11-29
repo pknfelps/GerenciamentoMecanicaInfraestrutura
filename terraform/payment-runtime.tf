@@ -1,0 +1,71 @@
+locals {
+  payment_namespace       = "pagamento"
+  payment_service_account = "pagamento"
+  # Payment owns the tables and can provision them independently of the EKS base.
+  payment_table_arns = {
+    for suffix in ["quotes", "charges", "order-charge-state", "payments", "integration-events"] :
+    suffix => "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${local.name_prefix}-pagamento-${suffix}"
+  }
+}
+
+resource "aws_iam_role" "payment_runtime" {
+  name        = "${local.name_prefix}-pagamento-runtime"
+  description = "Pagamento via EKS Pod Identity"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "pods.eks.amazonaws.com" }
+      Action    = ["sts:AssumeRole", "sts:TagSession"]
+      Condition = {
+        StringEquals = {
+          "aws:RequestTag/eks-cluster-arn"            = aws_eks_cluster.main.arn
+          "aws:RequestTag/kubernetes-namespace"       = local.payment_namespace
+          "aws:RequestTag/kubernetes-service-account" = local.payment_service_account
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "payment_dynamodb" {
+  name = "payment-dynamodb"
+  role = aws_iam_role.payment_runtime.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "ManageOwnedItems"
+        Effect = "Allow"
+        Action = [
+          "dynamodb:DescribeTable", "dynamodb:GetItem", "dynamodb:PutItem",
+          "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"
+        ]
+        Resource = values(local.payment_table_arns)
+      },
+      {
+        Sid      = "QueryOwnedPartitions"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = [local.payment_table_arns["quotes"], local.payment_table_arns["payments"]]
+      },
+      {
+        Sid    = "QueryChargeHistory"
+        Effect = "Allow"
+        Action = ["dynamodb:Query"]
+        Resource = [
+          local.payment_table_arns["charges"],
+          "${local.payment_table_arns["charges"]}/index/ChargesByOrder"
+        ]
+      }
+    ]
+  })
+}
+
+resource "aws_eks_pod_identity_association" "payment" {
+  cluster_name    = aws_eks_cluster.main.name
+  namespace       = local.payment_namespace
+  service_account = local.payment_service_account
+  role_arn        = aws_iam_role.payment_runtime.arn
+  depends_on      = [aws_eks_addon.pod_identity_agent, aws_iam_role_policy.payment_dynamodb]
+}

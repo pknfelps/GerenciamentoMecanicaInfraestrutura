@@ -1,5 +1,11 @@
 # Policy gerenciada separada: nao aumenta as policies inline da role da base.
 locals {
+  pod_identity_runtime_role_arns = {
+    for environment in local.environments : environment => [
+      for component in ["api", "pagamento"] :
+      "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-${component}-runtime"
+    ]
+  }
   base_jwt_policies = { for environment in local.environments : environment => {
     Version = "2012-10-17"
     Statement = [
@@ -32,20 +38,20 @@ locals {
         Resource = "arn:aws:secretsmanager:${var.aws_region}:${var.aws_account_id}:secret:/mecanica/${environment}/base/jwt-??????"
       },
       {
-        Sid    = "ManageApiRuntimeRole"
+        Sid    = "ManagePodIdentityRuntimeRoles"
         Effect = "Allow"
         Action = [
           "iam:CreateRole", "iam:GetRole", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:UpdateAssumeRolePolicy", "iam:DeleteRole",
           "iam:TagRole", "iam:UntagRole", "iam:ListRoleTags", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies",
           "iam:ListInstanceProfilesForRole", "iam:GetRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy"
         ]
-        Resource = "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-api-runtime"
+        Resource = local.pod_identity_runtime_role_arns[environment]
       },
       {
-        Sid       = "PassApiRuntimeRole"
+        Sid       = "PassPodIdentityRuntimeRoles"
         Effect    = "Allow"
         Action    = ["iam:PassRole"]
-        Resource  = "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-api-runtime"
+        Resource  = local.pod_identity_runtime_role_arns[environment]
         Condition = { StringEquals = { "iam:PassedToService" = "pods.eks.amazonaws.com" } }
       },
       {
