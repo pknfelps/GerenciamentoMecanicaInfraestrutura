@@ -6,7 +6,7 @@ locals {
       "vpc-id", "workload-subnet-ids", "gateway-security-group-id",
       "nlb-arn", "nlb-security-group-id", "nlb-listener-port", "nlb-listener-protocol", "api-integration-uri"
     ]
-    auth = ["function-name", "function-version", "invocation-arn", "openapi-key", "auth-contracts-version", "api-sync-version"]
+    auth = ["function-name", "function-version", "invocation-arn", "openapi-key", "auth-contracts-version", "api-sync-version", "authorizer-arn"]
     gateway = [
       "rest-api-id", "vpc-link-id", "stage-name", "endpoint",
       "api-openapi-key", "auth-openapi-key", "auth-invocation-arn"
@@ -21,7 +21,10 @@ locals {
         "Action" : [
           "lambda:AddPermission"
         ],
-        "Resource" : "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:*",
+        "Resource" : [
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:*",
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer:live"
+        ],
         "Condition" : {
           "StringEquals" : {
             "lambda:Principal" : "apigateway.amazonaws.com"
@@ -157,7 +160,10 @@ locals {
           "lambda:RemovePermission",
           "lambda:GetPolicy"
         ],
-        "Resource" : "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:*"
+        "Resource" : [
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:*",
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer:live"
+        ]
       },
       {
         "Sid" : "ManageEnvironmentAccessLogGroup",

@@ -23,7 +23,9 @@ locals {
         ]
         Resource = [
           "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth",
-          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:*"
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:*",
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer",
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer:*"
         ]
       },
       {
@@ -33,16 +35,22 @@ locals {
         Resource = "arn:aws:lambda:us-east-1:184161586896:layer:opentelemetry-collector-amd64-0_22_0:1"
       },
       {
-        Sid      = "ReadRuntimeRole"
-        Effect   = "Allow"
-        Action   = ["iam:GetRole"]
-        Resource = "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-auth-runtime"
+        Sid    = "ReadRuntimeRole"
+        Effect = "Allow"
+        Action = ["iam:GetRole"]
+        Resource = [
+          "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-auth-runtime",
+          "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-jwt-authorizer-runtime"
+        ]
       },
       {
-        Sid       = "PassRuntimeRole"
-        Effect    = "Allow"
-        Action    = ["iam:PassRole"]
-        Resource  = "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-auth-runtime"
+        Sid    = "PassRuntimeRole"
+        Effect = "Allow"
+        Action = ["iam:PassRole"]
+        Resource = [
+          "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-auth-runtime",
+          "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-jwt-authorizer-runtime"
+        ]
         Condition = { StringEquals = { "iam:PassedToService" = "lambda.amazonaws.com" } }
       },
       {
@@ -55,7 +63,9 @@ locals {
         ]
         Resource = [
           "arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/${var.project_name}-${environment}-auth",
-          "arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/${var.project_name}-${environment}-auth:*"
+          "arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/${var.project_name}-${environment}-auth:*",
+          "arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/${var.project_name}-${environment}-jwt-authorizer",
+          "arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/${var.project_name}-${environment}-jwt-authorizer:*"
         ]
       },
       {

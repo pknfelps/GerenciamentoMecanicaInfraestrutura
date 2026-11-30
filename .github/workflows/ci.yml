@@ -33,6 +33,7 @@ jobs:
           terraform -chdir=gateway fmt -check -recursive
           terraform -chdir=gateway init -backend=false -lockfile=readonly
           terraform -chdir=gateway validate -no-color
+          terraform -chdir=gateway test -no-color
           kubectl kustomize kubernetes
           kubectl kustomize kubernetes/observability/hom
           kubectl kustomize kubernetes/observability/prd

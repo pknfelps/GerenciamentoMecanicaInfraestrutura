@@ -39,16 +39,19 @@ resource "aws_api_gateway_rest_api" "gateway" {
         local.auth["openapi-key"] == "contracts/auth/${var.auth_commit}/openapi.json" &&
         local.auth["function-name"] == "${local.name_prefix}-auth" &&
         can(regex("^[1-9][0-9]*$", local.auth_version)) &&
-        local.auth["invocation-arn"] == "arn:aws:lambda:${var.aws_region}:121754142617:function:${local.name_prefix}-auth:${local.auth_version}"
+        local.auth["invocation-arn"] == "arn:aws:lambda:${var.aws_region}:121754142617:function:${local.name_prefix}-auth:${local.auth_version}" &&
+        local.auth["authorizer-arn"] == "arn:aws:lambda:${var.aws_region}:121754142617:function:${local.name_prefix}-jwt-authorizer:live"
       )
-      error_message = "Contratos OpenAPI 3.0 e versao numerica da Lambda implantada devem corresponder ao ambiente e commit selecionados."
+      error_message = "Contratos OpenAPI, versao da AuthFunction e alias live da Authorizer devem corresponder ao ambiente e commit selecionados."
     }
     precondition {
       condition = (
         length(local.api_operations) > 0 &&
         length(distinct([for route in local.api_operations : route.key])) == length(local.api_operations) &&
         alltrue([for route in local.api_operations :
-          !contains(local.auth_owned_paths, lower(route.backend_path)) && !strcontains(route.backend_path, "{proxy+")
+          !contains(local.auth_owned_paths, lower(route.backend_path)) &&
+          !strcontains(route.backend_path, "{proxy+") &&
+          contains(["[]", local.bearer_security], route.security)
         ]) &&
         toset(keys(local.auth_contract.paths)) == toset([for route in values(local.auth_routes) : route.path]) &&
         toset([for route in local.auth_operations : route.key]) == toset(keys(local.auth_routes_by_operation)) &&
@@ -59,7 +62,7 @@ resource "aws_api_gateway_rest_api" "gateway" {
         ]) &&
         try(local.auth_contract.components.securitySchemes.Bearer.type == "http" && local.auth_contract.components.securitySchemes.Bearer.scheme == "bearer", false)
       )
-      error_message = "A API deve expor rotas operacionais explicitas. O contrato da AuthFunction deve conter as sete operacoes de identidade com o casing e a seguranca aprovados."
+      error_message = "A API deve declarar metodos explicitos com seguranca publica ou Bearer. Auth deve declarar as sete operacoes com o casing e a seguranca aprovados."
     }
     precondition {
       condition = (
@@ -103,6 +106,16 @@ resource "aws_lambda_permission" "auth" {
   }
 }
 
+resource "aws_lambda_permission" "authorizer" {
+  statement_id_prefix = "gateway-authorizer-"
+  action              = "lambda:InvokeFunction"
+  function_name       = "${local.name_prefix}-jwt-authorizer"
+  qualifier           = "live"
+  principal           = "apigateway.amazonaws.com"
+  source_account      = "121754142617"
+  source_arn          = "${aws_api_gateway_rest_api.gateway.execution_arn}/authorizers/*"
+}
+
 resource "aws_api_gateway_deployment" "gateway" {
   rest_api_id = aws_api_gateway_rest_api.gateway.id
   triggers = {
@@ -113,7 +126,7 @@ resource "aws_api_gateway_deployment" "gateway" {
       auth_sha256 = filesha256(var.auth_contract_file)
     }))
   }
-  depends_on = [aws_lambda_permission.auth]
+  depends_on = [aws_lambda_permission.auth, aws_lambda_permission.authorizer]
   lifecycle {
     create_before_destroy = true
   }
