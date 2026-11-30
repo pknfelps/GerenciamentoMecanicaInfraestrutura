@@ -37,11 +37,12 @@ output "github_environment_variables" {
   value = {
     for environment in local.environments : environment => {
       infra = {
-        AWS_REGION           = var.aws_region
-        AWS_BASE_ROLE_ARN    = aws_iam_role.pipeline["${environment}-base"].arn
-        AWS_GATEWAY_ROLE_ARN = aws_iam_role.pipeline["${environment}-gateway"].arn
-        TF_STATE_BUCKET      = local.buckets.state
-        ARTIFACTS_BUCKET     = local.buckets.artifacts
+        AWS_REGION                 = var.aws_region
+        AWS_BASE_ROLE_ARN          = aws_iam_role.pipeline["${environment}-base"].arn
+        AWS_GATEWAY_ROLE_ARN       = aws_iam_role.pipeline["${environment}-gateway"].arn
+        AWS_SAGA_RECOVERY_ROLE_ARN = aws_iam_role.saga_recovery[environment].arn
+        TF_STATE_BUCKET            = local.buckets.state
+        ARTIFACTS_BUCKET           = local.buckets.artifacts
       }
       database = {
         AWS_REGION      = var.aws_region

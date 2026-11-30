@@ -139,6 +139,32 @@ jobs:
         run: aws eks update-kubeconfig --region us-east-1 --name "mecanica-$TARGET_ENVIRONMENT-eks"
       - name: Apply base Kubernetes manifests
         run: kubectl apply -k kubernetes
+      - name: Configure Saga recovery access
+        run: |
+          kubectl apply -f kubernetes/saga-recovery/namespaces.yaml
+          kubectl apply -f kubernetes/saga-recovery/admission.yaml
+
+          for namespace in os catalogo-estoque pagamento; do
+            ready=false
+            for attempt in {1..15}; do
+              if output=$(kubectl -n "$namespace" --request-timeout=5s create job saga-recovery-admission-probe \
+                --image=registry.k8s.io/pause:3.10 --dry-run=server 2>&1); then
+                sleep 2
+                continue
+              fi
+              if grep -Fq "ValidatingAdmissionPolicy 'mecanica-saga-recovery'" <<< "$output"; then
+                ready=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$ready" != true ]; then
+              echo "::error::$namespace: a política de admissão da retomada ainda não recusou o Job de teste."
+              exit 1
+            fi
+          done
+
+          kubectl apply -f kubernetes/saga-recovery/rbac.yaml
       - name: Apply and restart API Collector
         run: |
           kubectl apply -k "kubernetes/observability/$TARGET_ENVIRONMENT"

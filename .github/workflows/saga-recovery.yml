@@ -1,0 +1,82 @@
+name: saga-recovery
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Ambiente da recuperação'
+        required: true
+        type: choice
+        options: [hom, prd]
+      service:
+        description: 'Serviço responsável'
+        required: true
+        type: choice
+        options: [os, catalogo-estoque, pagamento]
+      action:
+        description: 'Operação de recuperação'
+        required: true
+        type: choice
+        options:
+          - resume-outbox
+          - resume-notification
+          - cancel-charge
+          - replace-charge
+          - refund-charge
+          - compensate-quote
+      identifier:
+        description: 'message_id, event_key, charge_id ou order_id, conforme a operação'
+        required: true
+        type: string
+      operation_id:
+        description: 'UUID da operação de bloqueio para compensação'
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: saga-recovery-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TARGET_ENVIRONMENT: ${{ inputs.environment }}
+      TARGET_SERVICE: ${{ inputs.service }}
+      RECOVERY_ACTION: ${{ inputs.action }}
+      RECOVERY_IDENTIFIER: ${{ inputs.identifier }}
+      RECOVERY_OPERATION_ID: ${{ inputs.operation_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate recovery request
+        env:
+          RECOVERY_ROLE_ARN: ${{ vars.AWS_SAGA_RECOVERY_ROLE_ARN }}
+        run: |
+          python3 operations/saga_recovery.py validate
+          test "$RECOVERY_ROLE_ARN" = "arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-$TARGET_ENVIRONMENT-saga-recovery-github" \
+            || { echo '::error::Configure a role dedicada AWS_SAGA_RECOVERY_ROLE_ARN no Environment.'; exit 1; }
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: ${{ vars.AWS_SAGA_RECOVERY_ROLE_ARN }}
+          allowed-account-ids: '121754142617'
+          role-session-name: recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          role-duration-seconds: 900
+      - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
+        with:
+          version: v1.36.0
+      - name: Connect to the selected EKS cluster
+        run: |
+          export KUBECONFIG="$RUNNER_TEMP/saga-recovery-kubeconfig"
+          aws eks update-kubeconfig --region us-east-1 --name "mecanica-$TARGET_ENVIRONMENT-eks"
+          printf 'KUBECONFIG=%s\n' "$KUBECONFIG" >> "$GITHUB_ENV"
+      - name: Run and record the recovery Job
+        run: python3 operations/saga_recovery.py run
