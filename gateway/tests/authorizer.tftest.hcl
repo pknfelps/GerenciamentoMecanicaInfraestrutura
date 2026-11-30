@@ -194,6 +194,19 @@ run "protected_methods_use_the_live_alias" {
 
   assert {
     condition = (
+      jsonencode(local.definition.paths["/Orders/{path2}/status"].get["x-amazon-apigateway-integration"].requestParameters) == jsonencode({
+        "integration.request.path.id"                     = "method.request.path.path2"
+        "integration.request.header.X-Mecanica-User-Id"   = "context.authorizer.userId"
+        "integration.request.header.X-Mecanica-User-Role" = "context.authorizer.role"
+      }) &&
+      length(local.definition.paths["/webhooks/mercado-pago"].post["x-amazon-apigateway-integration"].requestParameters) == 0 &&
+      !can(local.definition.paths["/Users"].get["x-amazon-apigateway-integration"].requestParameters)
+    )
+    error_message = "Apenas a integração HTTP protegida deve mapear a identidade da Authorizer, preservando o parâmetro de rota."
+  }
+
+  assert {
+    condition = (
       local.definition.components.securitySchemes.JwtAuthorizer.name == "Authorization" &&
       local.definition.components.securitySchemes.JwtAuthorizer["x-amazon-apigateway-authorizer"].type == "token" &&
       local.definition.components.securitySchemes.JwtAuthorizer["x-amazon-apigateway-authorizer"].authorizerResultTtlInSeconds == 0 &&

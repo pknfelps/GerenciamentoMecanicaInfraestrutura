@@ -5,6 +5,11 @@ locals {
   http_methods    = toset(["get", "post", "put", "patch", "delete", "head", "options"])
   private_paths   = toset(["/health/live", "/health/startup", "/health/ready"])
 
+  gateway_identity_headers = {
+    "integration.request.header.X-Mecanica-User-Id"   = "context.authorizer.userId"
+    "integration.request.header.X-Mecanica-User-Role" = "context.authorizer.role"
+  }
+
   auth_routes = {
     request-code = { method = "POST", path = "/customers/auth/request-code", bearer = false }
     verify-code  = { method = "POST", path = "/customers/auth/verify-code", bearer = false }
@@ -82,10 +87,10 @@ locals {
           integrationTarget   = local.base["nlb-arn"]
           passthroughBehavior = "when_no_match"
           timeoutInMillis     = 29000
-          requestParameters = {
+          requestParameters = merge({
             for parameter in route.parameters :
             "integration.request.path.${parameter.backend_name}" => "method.request.path.${parameter.name}"
-          }
+          }, route.security == local.bearer_security ? local.gateway_identity_headers : {})
         }
       } if route.path == path
     }
