@@ -63,3 +63,6 @@ bootstrap/backend.hcl
 /docs/*.md
 !/docs/SCHEMA.md
 /docs/origem-fase*.json
+
+# Estado local do AWS Emulator
+/.aws-emulator/

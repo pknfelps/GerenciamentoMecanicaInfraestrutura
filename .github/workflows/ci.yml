@@ -33,9 +33,13 @@ jobs:
           terraform -chdir=gateway fmt -check -recursive
           terraform -chdir=gateway init -backend=false -lockfile=readonly
           terraform -chdir=gateway validate -no-color
+          terraform -chdir=gateway test -no-color
           kubectl kustomize kubernetes
+          kubectl kustomize kubernetes/saga-recovery
           kubectl kustomize kubernetes/observability/hom
           kubectl kustomize kubernetes/observability/prd
+      - name: Verify the Saga recovery workflow locally
+        run: python3 -B -m unittest discover -s operations -v
       - name: Validate New Relic configuration and render dashboards offline
         env:
           NEW_RELIC_API_KEY: local-validation-only-not-a-real-key

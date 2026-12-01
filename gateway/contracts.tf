@@ -1,8 +1,14 @@
 locals {
-  api_contract  = jsondecode(file(var.api_contract_file))
-  auth_contract = jsondecode(file(var.auth_contract_file))
-  http_methods  = toset(["get", "post", "put", "patch", "delete", "head", "options"])
-  private_paths = toset(["/health/live", "/health/startup", "/health/ready"])
+  api_contract    = jsondecode(file(var.api_contract_file))
+  auth_contract   = jsondecode(file(var.auth_contract_file))
+  bearer_security = jsonencode([{ Bearer = [] }])
+  http_methods    = toset(["get", "post", "put", "patch", "delete", "head", "options"])
+  private_paths   = toset(["/health/live", "/health/startup", "/health/ready"])
+
+  gateway_identity_headers = {
+    "integration.request.header.X-Mecanica-User-Id"   = "context.authorizer.userId"
+    "integration.request.header.X-Mecanica-User-Role" = "context.authorizer.role"
+  }
 
   auth_routes = {
     request-code = { method = "POST", path = "/customers/auth/request-code", bearer = false }
@@ -35,6 +41,7 @@ locals {
         backend_path = path
         method       = method
         operation    = operation
+        security     = jsonencode(try(operation.security, local.api_contract.security, null))
         # Path declarations are sufficient for proxy routing; query/header/body pass through.
         parameters = [for index, segment in split("/", path) : {
           name         = "path${index}"
@@ -67,7 +74,7 @@ locals {
           required = parameter.required
           schema   = parameter.schema
         }]
-        security = []
+        security = route.security == local.bearer_security ? [{ JwtAuthorizer = [] }] : []
         responses = { for status, response in route.operation.responses : status => {
           description = try(response.description, "Resposta do backend")
         } }
@@ -80,10 +87,10 @@ locals {
           integrationTarget   = local.base["nlb-arn"]
           passthroughBehavior = "when_no_match"
           timeoutInMillis     = 29000
-          requestParameters = {
+          requestParameters = merge({
             for parameter in route.parameters :
             "integration.request.path.${parameter.backend_name}" => "method.request.path.${parameter.name}"
-          }
+          }, route.security == local.bearer_security ? local.gateway_identity_headers : {})
         }
       } if route.path == path
     }
@@ -91,8 +98,7 @@ locals {
   auth_paths = {
     for path in distinct([for route in local.auth_operations : route.path]) : path => {
       for route in local.auth_operations : route.method => {
-        # The Lambda validates the Authorization header and enforces roles for /Users.
-        security = []
+        security = try(local.auth_routes_by_operation[route.key].bearer, false) ? [{ JwtAuthorizer = [] }] : []
         responses = { for status, response in route.operation.responses : status => {
           description = try(response.description, "Resposta da autenticacao")
         } }
@@ -108,6 +114,21 @@ locals {
   definition = {
     openapi = "3.0.1"
     info    = { title = "${local.name_prefix}-gateway", version = "1.0.0" }
+    components = {
+      securitySchemes = {
+        JwtAuthorizer = {
+          type                           = "apiKey"
+          name                           = "Authorization"
+          in                             = "header"
+          "x-amazon-apigateway-authtype" = "custom"
+          "x-amazon-apigateway-authorizer" = {
+            type                         = "token"
+            authorizerResultTtlInSeconds = 0
+            authorizerUri                = "arn:aws:apigateway:${var.aws_region}:lambda:path/2015-03-31/functions/${local.auth["authorizer-arn"]}/invocations"
+          }
+        }
+      }
+    }
     paths = {
       for path in setunion(toset(keys(local.api_paths)), toset(keys(local.auth_paths))) :
       path => merge(try(local.api_paths[path], {}), try(local.auth_paths[path], {}))

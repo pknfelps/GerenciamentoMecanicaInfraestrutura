@@ -1,0 +1,98 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Auth fixture",
+    "version": "2.1.0"
+  },
+  "components": {
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "paths": {
+    "/customers/auth/request-code": {
+      "post": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      }
+    },
+    "/customers/auth/verify-code": {
+      "post": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      }
+    },
+    "/Authentication": {
+      "post": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      }
+    },
+    "/Users": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      },
+      "patch": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      }
+    }
+  }
+}

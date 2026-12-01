@@ -4,6 +4,18 @@ locals {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid    = "ManageOperationalEmailQueues"
+        Effect = "Allow"
+        Action = [
+          "sqs:CreateQueue", "sqs:DeleteQueue", "sqs:GetQueueUrl", "sqs:GetQueueAttributes",
+          "sqs:SetQueueAttributes", "sqs:TagQueue", "sqs:UntagQueue", "sqs:ListQueueTags"
+        ]
+        Resource = [
+          "arn:aws:sqs:${var.aws_region}:${var.aws_account_id}:${var.project_name}-${environment}-email-operacional-inbox",
+          "arn:aws:sqs:${var.aws_region}:${var.aws_account_id}:${var.project_name}-${environment}-email-operacional-inbox-dlq"
+        ]
+      },
+      {
         Sid    = "ManageEnvironmentStack"
         Effect = "Allow"
         Action = [

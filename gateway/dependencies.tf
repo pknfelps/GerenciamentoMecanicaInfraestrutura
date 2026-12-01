@@ -4,7 +4,7 @@ locals {
     "vpc-id", "workload-subnet-ids", "gateway-security-group-id",
     "nlb-arn", "nlb-security-group-id", "nlb-listener-port", "nlb-listener-protocol", "api-integration-uri"
   ])
-  auth_fields  = toset(["function-name", "function-version", "invocation-arn", "openapi-key", "auth-contracts-version"])
+  auth_fields  = toset(["function-name", "function-version", "invocation-arn", "openapi-key", "auth-contracts-version", "authorizer-arn"])
   base         = { for field, parameter in data.aws_ssm_parameter.base : field => nonsensitive(parameter.value) }
   auth         = { for field, parameter in data.aws_ssm_parameter.auth : field => nonsensitive(parameter.value) }
   subnet_ids   = toset(jsondecode(local.base["workload-subnet-ids"]))

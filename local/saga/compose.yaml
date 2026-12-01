@@ -1,0 +1,15 @@
+services:
+  aws-emulator:
+    profiles: [saga]
+    build:
+      context: .
+      dockerfile: Dockerfile.aws-emulator
+    ports:
+      - "127.0.0.1:9297:9297"
+    environment:
+      EMULATOR_TELEMETRY: "off"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /home/emulator/.aws/emulator:mode=0700,uid=1000,gid=1000

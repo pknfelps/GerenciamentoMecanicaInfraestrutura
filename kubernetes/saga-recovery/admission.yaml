@@ -1,0 +1,165 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: mecanica-saga-recovery
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: apps/v1
+    kind: Deployment
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["jobs"]
+        scope: Namespaced
+  matchConditions:
+    - name: recovery-identity-or-probe
+      expression: >-
+        'mecanica:saga-recovery' in request.userInfo.groups ||
+        object.metadata.name == 'saga-recovery-admission-probe'
+  variables:
+    - name: pod
+      expression: object.spec.template.spec
+    - name: sourcePod
+      expression: params.spec.template.spec
+    - name: app
+      expression: variables.pod.containers[0]
+    - name: sourceApp
+      expression: variables.sourcePod.containers.filter(c, c.name == request.namespace)[0]
+    - name: args
+      expression: variables.app.?args.orValue([])
+    - name: sourceCommand
+      expression: variables.sourceApp.?command.orValue([])
+    - name: sourceArgs
+      expression: variables.sourceApp.?args.orValue([])
+    - name: dll
+      expression: >-
+        size(variables.sourceCommand) == 1 && variables.sourceCommand[0].endsWith('dotnet') &&
+        size(variables.sourceArgs) > 0 && variables.sourceArgs[0].lowerAscii().endsWith('.dll')
+  validations:
+    - expression: >-
+        object.metadata.name.matches('^recovery-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}$') &&
+        object.spec.parallelism == 1 && object.spec.completions == 1 &&
+        object.spec.completionMode == 'NonIndexed' && object.spec.backoffLimit == 0 &&
+        object.spec.activeDeadlineSeconds == 180 && object.spec.ttlSecondsAfterFinished == 3600 &&
+        !object.spec.manualSelector && !object.spec.suspend &&
+        !has(object.spec.managedBy) && !has(object.spec.podFailurePolicy) &&
+        !has(object.spec.successPolicy) &&
+        !has(object.metadata.ownerReferences) && !has(object.metadata.finalizers) &&
+        !has(object.spec.template.metadata.annotations) &&
+        object.spec.template.metadata.labels.all(key, key in [
+          'app.kubernetes.io/name', 'app.kubernetes.io/component',
+          'batch.kubernetes.io/controller-uid', 'batch.kubernetes.io/job-name', 'controller-uid', 'job-name'
+        ]) &&
+        object.spec.template.metadata.labels['app.kubernetes.io/name'] == 'saga-recovery' &&
+        object.spec.template.metadata.labels['app.kubernetes.io/component'] == request.namespace
+      message: Use o Job pontual de recuperação com os limites previstos.
+    - expression: >-
+        size(variables.pod.containers) == 1 && variables.app.name == request.namespace &&
+        variables.app.image == variables.sourceApp.image &&
+        variables.pod.serviceAccountName == request.namespace &&
+        variables.pod.?serviceAccount.orValue(request.namespace) == request.namespace &&
+        variables.pod.serviceAccountName == variables.sourcePod.serviceAccountName &&
+        variables.pod.restartPolicy == 'Never' &&
+        !has(variables.pod.initContainers) && !has(variables.pod.ephemeralContainers) &&
+        !variables.pod.?hostNetwork.orValue(false) && !variables.pod.?hostPID.orValue(false) &&
+        !variables.pod.?hostIPC.orValue(false) && !variables.pod.?shareProcessNamespace.orValue(false) &&
+        !has(variables.pod.nodeName) &&
+        !has(variables.pod.hostname) &&
+        !has(variables.pod.hostnameOverride) &&
+        !has(variables.pod.subdomain) &&
+        !has(variables.pod.hostAliases) &&
+        !has(variables.pod.resourceClaims) &&
+        variables.pod.?schedulerName.orValue('default-scheduler') == 'default-scheduler' &&
+        variables.pod.?priorityClassName.orValue('') == '' &&
+        variables.pod.?enableServiceLinks.orValue(true) == true &&
+        variables.pod.?terminationGracePeriodSeconds.orValue(30) == 30
+      message: Use um contêiner com a imagem e a ServiceAccount do Deployment, sem acesso ao host.
+    - expression: >-
+        variables.pod.?automountServiceAccountToken == variables.sourcePod.?automountServiceAccountToken &&
+        variables.pod.?securityContext == variables.sourcePod.?securityContext &&
+        variables.pod.?volumes == variables.sourcePod.?volumes &&
+        variables.pod.?imagePullSecrets == variables.sourcePod.?imagePullSecrets &&
+        variables.pod.?nodeSelector == variables.sourcePod.?nodeSelector &&
+        variables.pod.?affinity == variables.sourcePod.?affinity &&
+        variables.pod.?tolerations == variables.sourcePod.?tolerations &&
+        variables.pod.?runtimeClassName == variables.sourcePod.?runtimeClassName &&
+        variables.pod.?dnsPolicy == variables.sourcePod.?dnsPolicy &&
+        variables.pod.?dnsConfig == variables.sourcePod.?dnsConfig &&
+        variables.app.?imagePullPolicy == variables.sourceApp.?imagePullPolicy &&
+        variables.app.?command == variables.sourceApp.?command &&
+        variables.app.?workingDir == variables.sourceApp.?workingDir &&
+        variables.app.?env == variables.sourceApp.?env &&
+        variables.app.?envFrom == variables.sourceApp.?envFrom &&
+        variables.app.?resources == variables.sourceApp.?resources &&
+        variables.app.?securityContext == variables.sourceApp.?securityContext &&
+        variables.app.?volumeMounts == variables.sourceApp.?volumeMounts &&
+        variables.app.?volumeDevices == variables.sourceApp.?volumeDevices &&
+        !has(variables.app.lifecycle) &&
+        !has(variables.app.startupProbe) &&
+        !has(variables.app.livenessProbe) &&
+        !has(variables.app.readinessProbe) &&
+        !has(variables.app.ports) &&
+        !variables.app.?stdin.orValue(false) && !variables.app.?stdinOnce.orValue(false) &&
+        !variables.app.?tty.orValue(false) &&
+        variables.app.terminationMessagePath == '/dev/termination-log' &&
+        variables.app.terminationMessagePolicy == 'File'
+      message: A configuração de execução deve corresponder ao Deployment, sem comandos auxiliares ou configuração adicional.
+    - expression: >-
+        (variables.dll ?
+          size(variables.args) == 3 && variables.args[0] == variables.sourceArgs[0] :
+          size(variables.args) == 2) &&
+        (variables.args[variables.dll ? 1 : 0] == '--resume-outbox' &&
+          variables.args[variables.dll ? 2 : 1].matches('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') ||
+         request.namespace == 'pagamento' &&
+          variables.args[variables.dll ? 1 : 0] == '--resume-notification' &&
+          size(variables.args[variables.dll ? 2 : 1]) <= 2048 &&
+          variables.args[variables.dll ? 2 : 1].matches('^mercado-pago:(event:[A-Za-z0-9_.-]+|order:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+)$'))
+      message: Somente a retomada de outbox e de notificação de Pagamento está habilitada.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: mecanica-saga-recovery-os
+spec:
+  policyName: mecanica-saga-recovery
+  validationActions: [Deny]
+  paramRef:
+    name: os
+    parameterNotFoundAction: Deny
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: os
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: mecanica-saga-recovery-catalogo-estoque
+spec:
+  policyName: mecanica-saga-recovery
+  validationActions: [Deny]
+  paramRef:
+    name: catalogo-estoque
+    parameterNotFoundAction: Deny
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: catalogo-estoque
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: mecanica-saga-recovery-pagamento
+spec:
+  policyName: mecanica-saga-recovery
+  validationActions: [Deny]
+  paramRef:
+    name: pagamento
+    parameterNotFoundAction: Deny
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: pagamento

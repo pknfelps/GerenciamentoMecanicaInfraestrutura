@@ -1,0 +1,84 @@
+{
+  "queue_type": "standard",
+  "max_receive_count": 5,
+  "visibility_timeout_seconds": 60,
+  "receive_wait_time_seconds": 20,
+  "message_retention_seconds": 345600,
+  "dlq_retention_seconds": 1209600,
+  "queues": {
+    "os": {
+      "name_suffix": "os-inbox",
+      "dlq_suffix": "os-inbox-dlq",
+      "owner": "OS",
+      "saga": true,
+      "runtime": "eks"
+    },
+    "catalogo-estoque": {
+      "name_suffix": "catalogo-estoque-inbox",
+      "dlq_suffix": "catalogo-estoque-inbox-dlq",
+      "owner": "Catálogo e Estoque",
+      "saga": true,
+      "runtime": "eks"
+    },
+    "pagamento": {
+      "name_suffix": "pagamento-inbox",
+      "dlq_suffix": "pagamento-inbox-dlq",
+      "owner": "Pagamento",
+      "saga": true,
+      "runtime": "eks"
+    },
+    "email": {
+      "name_suffix": "email-operacional-inbox",
+      "dlq_suffix": "email-operacional-inbox-dlq",
+      "owner": "EmailFunction",
+      "saga": false,
+      "runtime": "lambda"
+    }
+  },
+  "routes": {
+    "GenerateQuote": {
+      "producer": "os",
+      "queue": "pagamento"
+    },
+    "QuoteIssued": {
+      "producer": "pagamento",
+      "queue": "os"
+    },
+    "QuoteApproved": {
+      "producer": "pagamento",
+      "queue": "os"
+    },
+    "PaymentConfirmed": {
+      "producer": "pagamento",
+      "queue": "os"
+    },
+    "QuoteRejected": {
+      "producer": "pagamento",
+      "queue": "catalogo-estoque"
+    },
+    "QuoteChangesRequested": {
+      "producer": "pagamento",
+      "queue": "catalogo-estoque"
+    },
+    "ReservationReleased": {
+      "producer": "catalogo-estoque",
+      "queue": "os"
+    },
+    "ReservationReopened": {
+      "producer": "catalogo-estoque",
+      "queue": "os"
+    },
+    "RepairCompleted": {
+      "producer": "os",
+      "queue": "catalogo-estoque"
+    },
+    "ReservationCompleted": {
+      "producer": "catalogo-estoque",
+      "queue": "pagamento"
+    },
+    "SendEmail": {
+      "producer": "os",
+      "queue": "email"
+    }
+  }
+}

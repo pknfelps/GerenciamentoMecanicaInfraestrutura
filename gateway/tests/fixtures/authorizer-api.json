@@ -1,0 +1,52 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "API fixture",
+    "version": "1.0.0"
+  },
+  "components": {
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "paths": {
+    "/Orders/{id}/status": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      }
+    },
+    "/webhooks/mercado-pago": {
+      "post": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      }
+    },
+    "/health/live": {
+      "get": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Resposta de teste"
+          }
+        }
+      }
+    }
+  }
+}
