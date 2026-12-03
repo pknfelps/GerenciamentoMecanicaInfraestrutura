@@ -111,13 +111,15 @@ spec:
         (variables.dll ?
           size(variables.args) == 3 && variables.args[0] == variables.sourceArgs[0] :
           size(variables.args) == 2) &&
-        (variables.args[variables.dll ? 1 : 0] == '--resume-outbox' &&
-          variables.args[variables.dll ? 2 : 1].matches('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') ||
+        ((variables.args[variables.dll ? 1 : 0] == '--resume-outbox' ||
+          (request.namespace == 'pagamento' && variables.args[variables.dll ? 1 : 0] == '--replace-charge')) &&
+          variables.args[variables.dll ? 2 : 1].matches('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') &&
+          variables.args[variables.dll ? 2 : 1] != '00000000-0000-0000-0000-000000000000' ||
          request.namespace == 'pagamento' &&
           variables.args[variables.dll ? 1 : 0] == '--resume-notification' &&
           size(variables.args[variables.dll ? 2 : 1]) <= 2048 &&
           variables.args[variables.dll ? 2 : 1].matches('^mercado-pago:(event:[A-Za-z0-9_.-]+|order:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+)$'))
-      message: Somente a retomada de outbox e de notificação de Pagamento está habilitada.
+      message: Use a retomada de outbox ou, em Pagamento, a retomada de notificação ou a substituição de cobrança.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
