@@ -34,11 +34,16 @@ Para substituir, a OS precisa aguardar o pagamento da mesma versão aprovada. A 
 | `cancel-charge` | `charge_id` | `--cancel-charge <charge_id>` |
 | `replace-charge` | `charge_id` | `--replace-charge <charge_id>` |
 
+### Devolver integralmente um crédito excedente
+
+No workflow `saga-recovery`, selecione `pagamento` e `refund-charge`. Informe o `charge_id` da cobrança excedente identificada na revisão. Pagamento consulta as duas orders e pede a devolução integral da order excedente somente depois de comprovar os dois créditos, cada um com sua própria order e transação.
+
+Se o Job terminar com resultado indefinido, repita a ação com o mesmo `charge_id`. Pagamento consulta a order antes de decidir se precisa fazer outro pedido com a chave de idempotência registrada. A cobrança e a tentativa excedentes passam a `REFUNDED` após a confirmação do ID, da transação e do valor da devolução.
+
 ### Intervenções previstas
 
 | Ação prevista em Pagamento | Entrada | Comando |
 | --- | --- | --- |
-| `refund-charge` | `charge_id` | `--refund-charge <charge_id>` |
 | `compensate-quote` | `order_id` e `operation_id` | `--compensate-quote <order_id> <operation_id>` |
 
 Os comandos e dados são definidos no workflow. A execução dessas ações depende dos respectivos casos de uso. Valide a compensação pelo retorno da OS ao diagnóstico no histórico.

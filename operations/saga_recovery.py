@@ -32,7 +32,7 @@ ACTIONS = {
     "resume-notification": Action("--resume-notification", {"pagamento"}),
     "cancel-charge": Action("--cancel-charge", {"pagamento"}),
     "replace-charge": Action("--replace-charge", {"pagamento"}),
-    "refund-charge": Action("--refund-charge", {"pagamento"}, "REQ-04"),
+    "refund-charge": Action("--refund-charge", {"pagamento"}),
     "compensate-quote": Action("--compensate-quote", {"pagamento"}, "REQ-05"),
 }
 
