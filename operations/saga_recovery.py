@@ -30,7 +30,7 @@ class Action:
 ACTIONS = {
     "resume-outbox": Action("--resume-outbox", SERVICES),
     "resume-notification": Action("--resume-notification", {"pagamento"}),
-    "cancel-charge": Action("--cancel-charge", {"pagamento"}, "REQ-04"),
+    "cancel-charge": Action("--cancel-charge", {"pagamento"}),
     "replace-charge": Action("--replace-charge", {"pagamento"}),
     "refund-charge": Action("--refund-charge", {"pagamento"}, "REQ-04"),
     "compensate-quote": Action("--compensate-quote", {"pagamento"}, "REQ-05"),
