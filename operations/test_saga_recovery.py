@@ -61,16 +61,40 @@ class RecoveryTests(unittest.TestCase):
             })
             self.assertEqual(request.command_args(), ["--resume-notification", key])
 
-    def test_reserves_quote_compensation_without_dispatching(self):
-        request = Request.from_environment(CONFIG | {
+    def test_dispatches_quote_compensation_only_for_payment_and_both_uuids(self):
+        config = CONFIG | {
             "TARGET_SERVICE": "pagamento", "RECOVERY_ACTION": "compensate-quote",
             "RECOVERY_OPERATION_ID": OPERATION_ID,
-        })
-        call = unittest.mock.Mock()
-        with self.assertRaises(RecoveryError):
-            run_job(request, request.audit(), kube=call)
-        call.assert_not_called()
-        self.assertEqual(request.command_args(), ["--compensate-quote", MESSAGE_ID, OPERATION_ID])
+        }
+        request = Request.from_environment(config)
+        call = unittest.mock.Mock(side_effect=[
+            deployment("pagamento"),
+            {"metadata": {"uid": "quote-job"}},
+            {"metadata": {"uid": "quote-job"}, "status": {
+                "conditions": [{"status": "True", "type": "Complete"}],
+            }},
+        ])
+        audit = request.audit()
+        self.assertEqual(run_job(request, audit, kube=call), 0)
+        args, kwargs = call.call_args_list[1]
+        self.assertEqual(args, ("pagamento", "create", "-f", "-"))
+        pod = kwargs["body"]["spec"]["template"]["spec"]
+        self.assertEqual(pod["serviceAccountName"], "pagamento")
+        self.assertEqual(pod["containers"][0]["args"], ["--compensate-quote", MESSAGE_ID, OPERATION_ID])
+        self.assertEqual(audit["identifier"], MESSAGE_ID)
+        self.assertEqual(audit["operation_id"], OPERATION_ID)
+        self.assertEqual(audit["result"], "Complete")
+
+        for invalid in (
+            {"TARGET_SERVICE": "os"},
+            {"TARGET_SERVICE": "catalogo-estoque"},
+            {"RECOVERY_IDENTIFIER": "00000000-0000-0000-0000-000000000000"},
+            {"RECOVERY_OPERATION_ID": ""},
+            {"RECOVERY_OPERATION_ID": "00000000-0000-0000-0000-000000000000"},
+            {"GITHUB_TRIGGERING_ACTOR": "someone-else"},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(RecoveryError):
+                Request.from_environment(config | invalid)
 
     def test_dispatches_charge_operations_only_for_payment_and_a_charge_uuid(self):
         for action in ("cancel-charge", "replace-charge", "refund-charge"):

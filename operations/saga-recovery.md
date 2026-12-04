@@ -40,13 +40,11 @@ No workflow `saga-recovery`, selecione `pagamento` e `refund-charge`. Informe o 
 
 Se o Job terminar com resultado indefinido, repita a ação com o mesmo `charge_id`. Pagamento consulta a order antes de decidir se precisa fazer outro pedido com a chave de idempotência registrada. A cobrança e a tentativa excedentes passam a `REFUNDED` após a confirmação do ID, da transação e do valor da devolução.
 
-### Intervenções previstas
+### Encerrar uma tentativa de emissão de orçamento
 
-| Ação prevista em Pagamento | Entrada | Comando |
-| --- | --- | --- |
-| `compensate-quote` | `order_id` e `operation_id` | `--compensate-quote <order_id> <operation_id>` |
+Quando a causa da falha de emissão for inviável de recuperar, selecione `pagamento` e `compensate-quote` no workflow `saga-recovery`. Informe o `order_id` em `identifier` e o `operation_id` do `GenerateQuote` original. Use o mesmo par de UUIDs se precisar repetir o Job.
 
-Os comandos e dados são definidos no workflow. A execução dessas ações depende dos respectivos casos de uso. Valide a compensação pelo retorno da OS ao diagnóstico no histórico.
+Pagamento encerra a tentativa pendente e registra `CompensateQuote` na outbox na mesma transação. Uma emissão já confirmada impede o encerramento daquela versão. O Job concluído confirma o registro da compensação em Pagamento. Acompanhe a publicação para Catálogo e Estoque e o retorno da OS ao diagnóstico no histórico do fluxo.
 
 ## Redrive pelo console SQS
 

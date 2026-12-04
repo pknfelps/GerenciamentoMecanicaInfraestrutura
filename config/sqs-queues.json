@@ -60,11 +60,19 @@
       "producer": "pagamento",
       "queue": "catalogo-estoque"
     },
+    "CompensateQuote": {
+      "producer": "pagamento",
+      "queue": "catalogo-estoque"
+    },
     "ReservationReleased": {
       "producer": "catalogo-estoque",
       "queue": "os"
     },
     "ReservationReopened": {
+      "producer": "catalogo-estoque",
+      "queue": "os"
+    },
+    "ReservationCompensated": {
       "producer": "catalogo-estoque",
       "queue": "os"
     },

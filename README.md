@@ -38,6 +38,12 @@ Gateway público HTTPS → VPC Link → NLB interno HTTP/80 → NodePort/30080 �
 
 Hom/develop e prd/main têm configurações separadas, uma VPC/EKS por ambiente, um nó t3.small (mínimo/desejado/máximo 1). HPA da API permite 1–3 réplicas, sem ampliar nós ou garantir alta disponibilidade. Metrics Server e Pod Identity Agent são declarados como add-ons do EKS; não há EBS CSI em uso. EKS, NLB e identidade do Collector pertencem à base, RDS ao banco, regras de saída da autenticação ao SAM.
 
+## Saga da Fase 4
+
+A Saga usa coreografia sobre filas SQS diretas. OS mantém o andamento e o histórico, Catálogo e Estoque confirma os efeitos na reserva, e Pagamento controla a emissão, a decisão e a cobrança. Cada serviço grava sua alteração e o evento de saída no próprio banco. A próxima etapa aguarda a confirmação do serviço responsável, como o consumo da reserva antes da cobrança ou a compensação antes do retorno ao diagnóstico.
+
+[Coreografia, transações locais e diagramas](docs/arquitetura/saga.md) · [Perfil e testes locais](local/saga/README.md)
+
 ## Ferramentas e validação local
 
 Terraform 1.15.9; providers AWS 6.58.0 e random 3.7.2 conforme lockfiles. New Relic usa provider 3.99.3. Há versões de ferramentas adicionais fixadas nos workflows; não atualizar lockfiles apenas para revisar documentação.
