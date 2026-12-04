@@ -72,6 +72,10 @@
       "producer": "catalogo-estoque",
       "queue": "os"
     },
+    "ReservationCompensated": {
+      "producer": "catalogo-estoque",
+      "queue": "os"
+    },
     "RepairCompleted": {
       "producer": "os",
       "queue": "catalogo-estoque"
