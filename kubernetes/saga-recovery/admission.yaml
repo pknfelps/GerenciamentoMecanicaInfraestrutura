@@ -108,7 +108,7 @@ spec:
         variables.app.terminationMessagePolicy == 'File'
       message: A configuração de execução deve corresponder ao Deployment, sem comandos auxiliares ou configuração adicional.
     - expression: >-
-        (variables.dll ?
+        ((variables.dll ?
           size(variables.args) == 3 && variables.args[0] == variables.sourceArgs[0] :
           size(variables.args) == 2) &&
         ((variables.args[variables.dll ? 1 : 0] == '--resume-outbox' ||
@@ -119,8 +119,17 @@ spec:
          request.namespace == 'pagamento' &&
           variables.args[variables.dll ? 1 : 0] == '--resume-notification' &&
           size(variables.args[variables.dll ? 2 : 1]) <= 2048 &&
-          variables.args[variables.dll ? 2 : 1].matches('^mercado-pago:(event:[A-Za-z0-9_.-]+|order:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+)$'))
-      message: Use a retomada de outbox ou, em Pagamento, uma ação autorizada de notificação ou cobrança.
+          variables.args[variables.dll ? 2 : 1].matches('^mercado-pago:(event:[A-Za-z0-9_.-]+|order:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+)$'))) ||
+        (request.namespace == 'pagamento' &&
+         (variables.dll ?
+           size(variables.args) == 4 && variables.args[0] == variables.sourceArgs[0] :
+           size(variables.args) == 3) &&
+         variables.args[variables.dll ? 1 : 0] == '--compensate-quote' &&
+         variables.args[variables.dll ? 2 : 1].matches('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') &&
+         variables.args[variables.dll ? 2 : 1] != '00000000-0000-0000-0000-000000000000' &&
+         variables.args[variables.dll ? 3 : 2].matches('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') &&
+         variables.args[variables.dll ? 3 : 2] != '00000000-0000-0000-0000-000000000000')
+      message: Use a retomada de outbox ou, em Pagamento, uma ação autorizada de notificação, cobrança ou compensação.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

@@ -24,7 +24,6 @@ ACTIVE_DEADLINE = 180
 class Action:
     flag: str
     services: set[str]
-    pending_requirement: str | None = None
 
 
 ACTIONS = {
@@ -33,7 +32,7 @@ ACTIONS = {
     "cancel-charge": Action("--cancel-charge", {"pagamento"}),
     "replace-charge": Action("--replace-charge", {"pagamento"}),
     "refund-charge": Action("--refund-charge", {"pagamento"}),
-    "compensate-quote": Action("--compensate-quote", {"pagamento"}, "REQ-05"),
+    "compensate-quote": Action("--compensate-quote", {"pagamento"}),
 }
 
 
@@ -103,10 +102,6 @@ class Request:
         if self.operation_id:
             args.append(self.operation_id)
         return args
-
-    def ensure_available(self):
-        if requirement := ACTIONS[self.action].pending_requirement:
-            raise RecoveryError(f"A execução desta ação depende da {requirement}.")
 
     def audit(self):
         return {
@@ -178,7 +173,6 @@ def kubectl(namespace, *args, body=None):
 
 
 def run_job(request, audit, kube=kubectl, monotonic=time.monotonic, wait=time.sleep):
-    request.ensure_available()
     deployment = kube(request.service, "get", "deployment", request.service)
     manifest = build_job(request, deployment)
     created = kube(request.service, "create", "-f", "-", body=manifest)
@@ -218,7 +212,6 @@ def main():
         request = Request.from_environment(os.environ)
         audit = request.audit()
         if mode == "validate":
-            request.ensure_available()
             audit["result"] = "Validated"
             return 0
         return run_job(request, audit)
