@@ -19,17 +19,31 @@ O resumo da execução registra solicitante, ambiente, ação, identificadores, 
 
 1. Aplique o bootstrap conforme [o procedimento de Infraestrutura](../bootstrap/README.md) e copie `AWS_SAGA_RECOVERY_ROLE_ARN` da saída `github_environment_variables` para o respectivo Environment de Infraestrutura.
 2. Provisione a base do ambiente. Ela cria a entrada EKS e os namespaces operacionais e confirma que a política de admissão recusa um Job de teste em cada namespace antes de criar os RoleBindings.
-3. Disponibilize os Deployments e suas permissões de runtime. A admissão consulta o Deployment do serviço e exige a mesma imagem, ServiceAccount, configuração e comando de execução. Os argumentos aceitos no cluster correspondem às ações de retomada já disponíveis.
+3. Disponibilize os Deployments e suas permissões de runtime. A admissão consulta o Deployment do serviço e exige a mesma imagem, ServiceAccount, configuração e comando de execução. Os argumentos aceitos no cluster correspondem às ações operacionais disponíveis.
 
 A role só autoriza `eks:DescribeCluster` para o cluster do ambiente. A confiança OIDC exige o workflow de recuperação do repositório de Infraestrutura, a branch do ambiente e o ID GitHub do operador. O bootstrap permite configurar esse ID com `saga_recovery_operator_id`. Valide em Hom um Job de retomada e verifique por dry-run que a mesma identidade recebe recusa para imagem ou comando fora da política.
 
-### Intervenções da REQ-04 e da REQ-05
+### Cancelar ou substituir uma cobrança
 
-| Ação prevista em Pagamento | Entrada | Comando |
+No workflow `saga-recovery`, selecione `pagamento` e informe o `charge_id` da cobrança anterior. O cancelamento opera sobre a cobrança vigente enquanto ela estiver pendente. Em caso de resposta indefinida, o Job consulta a order no provedor. Se a indisponibilidade continuar sem confirmação, verifique a situação e repita a ação com o mesmo `charge_id` para reutilizar a chave de cancelamento.
+
+Para substituir, a OS precisa aguardar o pagamento da mesma versão aprovada. A cobrança anterior deve ter falhado na criação sem gerar recurso ou estar confirmada como cancelada ou expirada pelo provedor. Se for necessário retomar a criação da substituta, use de novo o `charge_id` da cobrança anterior.
+
+| Ação em Pagamento | Entrada | Comando |
 | --- | --- | --- |
 | `cancel-charge` | `charge_id` | `--cancel-charge <charge_id>` |
 | `replace-charge` | `charge_id` | `--replace-charge <charge_id>` |
-| `refund-charge` | `charge_id` | `--refund-charge <charge_id>` |
+
+### Devolver integralmente um crédito excedente
+
+No workflow `saga-recovery`, selecione `pagamento` e `refund-charge`. Informe o `charge_id` da cobrança excedente identificada na revisão. Pagamento consulta as duas orders e pede a devolução integral da order excedente somente depois de comprovar os dois créditos, cada um com sua própria order e transação.
+
+Se o Job terminar com resultado indefinido, repita a ação com o mesmo `charge_id`. Pagamento consulta a order antes de decidir se precisa fazer outro pedido com a chave de idempotência registrada. A cobrança e a tentativa excedentes passam a `REFUNDED` após a confirmação do ID, da transação e do valor da devolução.
+
+### Intervenções previstas
+
+| Ação prevista em Pagamento | Entrada | Comando |
+| --- | --- | --- |
 | `compensate-quote` | `order_id` e `operation_id` | `--compensate-quote <order_id> <operation_id>` |
 
 Os comandos e dados são definidos no workflow. A execução dessas ações depende dos respectivos casos de uso. Valide a compensação pelo retorno da OS ao diagnóstico no histórico.

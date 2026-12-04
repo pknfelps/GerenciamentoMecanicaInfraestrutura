@@ -61,19 +61,43 @@ class RecoveryTests(unittest.TestCase):
             })
             self.assertEqual(request.command_args(), ["--resume-notification", key])
 
-    def test_reserves_future_financial_commands_without_dispatching(self):
-        for action in ("cancel-charge", "replace-charge", "refund-charge", "compensate-quote"):
-            config = CONFIG | {
-                "TARGET_SERVICE": "pagamento", "RECOVERY_ACTION": action,
-                "RECOVERY_OPERATION_ID": OPERATION_ID if action == "compensate-quote" else "",
-            }
-            request = Request.from_environment(config)
-            call = unittest.mock.Mock()
-            with self.subTest(action=action), self.assertRaises(RecoveryError):
-                run_job(request, request.audit(), kube=call)
-            call.assert_not_called()
-        req = Request.from_environment(config)
-        self.assertEqual(req.command_args(), ["--compensate-quote", MESSAGE_ID, OPERATION_ID])
+    def test_reserves_quote_compensation_without_dispatching(self):
+        request = Request.from_environment(CONFIG | {
+            "TARGET_SERVICE": "pagamento", "RECOVERY_ACTION": "compensate-quote",
+            "RECOVERY_OPERATION_ID": OPERATION_ID,
+        })
+        call = unittest.mock.Mock()
+        with self.assertRaises(RecoveryError):
+            run_job(request, request.audit(), kube=call)
+        call.assert_not_called()
+        self.assertEqual(request.command_args(), ["--compensate-quote", MESSAGE_ID, OPERATION_ID])
+
+    def test_dispatches_charge_operations_only_for_payment_and_a_charge_uuid(self):
+        for action in ("cancel-charge", "replace-charge", "refund-charge"):
+            with self.subTest(action=action):
+                config = CONFIG | {"TARGET_SERVICE": "pagamento", "RECOVERY_ACTION": action}
+                request = Request.from_environment(config)
+                call = unittest.mock.Mock(side_effect=[
+                    deployment("pagamento"),
+                    {"metadata": {"uid": "charge-job"}},
+                    {"metadata": {"uid": "charge-job"}, "status": {
+                        "conditions": [{"status": "True", "type": "Complete"}],
+                    }},
+                ])
+                self.assertEqual(run_job(request, request.audit(), kube=call), 0)
+                args, kwargs = call.call_args_list[1]
+                self.assertEqual(args, ("pagamento", "create", "-f", "-"))
+                pod = kwargs["body"]["spec"]["template"]["spec"]
+                self.assertEqual(pod["serviceAccountName"], "pagamento")
+                self.assertEqual(pod["containers"][0]["args"], [f"--{action}", MESSAGE_ID])
+                for invalid in (
+                    {"TARGET_SERVICE": "os"},
+                    {"TARGET_SERVICE": "catalogo-estoque"},
+                    {"RECOVERY_IDENTIFIER": "00000000-0000-0000-0000-000000000000"},
+                    {"RECOVERY_OPERATION_ID": OPERATION_ID},
+                ):
+                    with self.subTest(invalid=invalid), self.assertRaises(RecoveryError):
+                        Request.from_environment(config | invalid)
 
     def test_job_inherits_app_credentials_and_carries_only_fixed_args(self):
         request = Request.from_environment(CONFIG)

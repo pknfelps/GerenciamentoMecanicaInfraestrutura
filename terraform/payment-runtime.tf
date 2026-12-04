@@ -1,6 +1,12 @@
 locals {
   payment_namespace       = "pagamento"
   payment_service_account = "pagamento"
+  payment_mercado_pago_environment = var.environment == "hom" ? {
+    MercadoPago__AccessTokenSecretId = "/mecanica/hom/pagamento/mercado-pago-access-token"
+    MercadoPago__ExternalPosId       = "MECANICAHOMCAIXA01"
+    MercadoPago__WebhookSecretId     = "/mecanica/hom/pagamento/mercado-pago-webhook-secret"
+  } : {}
+
   # Payment owns the tables and can provision them independently of the EKS base.
   payment_table_arns = {
     for suffix in ["quotes", "charges", "order-charge-state", "payments", "integration-events"] :
@@ -72,10 +78,53 @@ resource "aws_iam_role_policy" "payment_dynamodb" {
   })
 }
 
+resource "aws_iam_role_policy" "payment_mercado_pago" {
+  count = var.environment == "hom" ? 1 : 0
+
+  name = "read-mercado-pago-access-token"
+  role = aws_iam_role.payment_runtime.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "ReadMercadoPagoAccessToken"
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:${local.payment_mercado_pago_environment["MercadoPago__AccessTokenSecretId"]}-??????"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "payment_mercado_pago_webhook" {
+  count = var.environment == "hom" ? 1 : 0
+
+  name = "read-mercado-pago-webhook-secret"
+  role = aws_iam_role.payment_runtime.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "ReadMercadoPagoWebhookSecret"
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:${local.payment_mercado_pago_environment["MercadoPago__WebhookSecretId"]}-??????"
+    }]
+  })
+}
+
 resource "aws_eks_pod_identity_association" "payment" {
   cluster_name    = aws_eks_cluster.main.name
   namespace       = local.payment_namespace
   service_account = local.payment_service_account
   role_arn        = aws_iam_role.payment_runtime.arn
-  depends_on      = [aws_eks_addon.pod_identity_agent, aws_iam_role_policy.payment_dynamodb, aws_iam_role_policy.sqs_runtime]
+  depends_on = [
+    aws_eks_addon.pod_identity_agent,
+    aws_iam_role_policy.payment_dynamodb,
+    aws_iam_role_policy.payment_mercado_pago,
+    aws_iam_role_policy.payment_mercado_pago_webhook,
+    aws_iam_role_policy.sqs_runtime
+  ]
+}
+
+output "payment_mercado_pago_environment" {
+  description = "Configuração do caixa e referências aos segredos do Mercado Pago para o workload de Pagamento em Hom."
+  value       = local.payment_mercado_pago_environment
 }
