@@ -44,6 +44,24 @@ A Saga usa coreografia sobre filas SQS diretas. OS mantém o andamento e o hist�
 
 [Coreografia, transações locais e diagramas](docs/arquitetura/saga.md) · [Perfil e testes locais](local/saga/README.md)
 
+## BDD integrado
+
+O workflow [BDD integrado](.github/workflows/bdd.yml) roda sob demanda em homologação. Para rodar os testes locais com a mesma base Reqnroll e NUnit, execute na raiz.
+
+~~~sh
+dotnet test tests/bdd/Mecanica.Bdd.csproj -c Release --logger trx --results-directory artifacts/bdd
+~~~
+
+Para a execução integrada, suba o ambiente com os quatro serviços, o compositor e o Gateway. Configure Pagamento para alcançar o WireMock.Net durante os cenários. Prepare os dados de teste e uma OS existente do mesmo cliente para as consultas de prontidão. Essa OS serve às consultas prévias e cada cenário BDD abre sua própria ordem.
+
+No GitHub Environment **hom**, configure as variáveis `BDD_GATEWAY_URL` com o estágio, `BDD_CUSTOMER_ID`, `BDD_VEHICLE_ID`, `BDD_SERVICE_ID`, `BDD_MATERIAL_ID` e `BDD_PROBE_ORDER_ID`. Cadastre JWTs válidos como secrets `BDD_MECHANIC_TOKEN` e `BDD_CUSTOMER_TOKEN`. A configuração do simulador usa os secrets de teste `BDD_MERCADO_PAGO_TOKEN` e `BDD_MERCADO_PAGO_WEBHOOK_SECRET`. Quando o simulador estiver no processo da suíte, use `BDD_MERCADO_PAGO_LISTEN_URL` com o endereço de escuta definido para o ambiente. Se a rede exigir um runner específico, indique sua label na variável de repositório `BDD_RUNNER_LABEL`.
+
+Em **Actions → BDD integrado → Run workflow**, selecione a revisão da suíte após o workflow estar disponível na branch padrão. Informe os SHAs completos dos serviços e do Gateway a partir das respectivas execuções de deploy. O job registra a revisão do checkout da suíte e os SHAs informados no disparo.
+
+A prontidão é verificada com consultas pelo Gateway. Com os serviços disponíveis, o filtro `TestCategory=integrated` executa os cenários marcados com `@integrated`. O job exige pelo menos dois cenários aprovados. Na página da execução, o artefato `bdd-hom-<run_id>-<run_attempt>` reúne `revisoes.json` e, quando gerado, `bdd-integrado.trx`. O relatório JSON registra também os erros de prontidão.
+
+[Configuração da suíte e do simulador](tests/bdd/README.md)
+
 ## Ferramentas e validação local
 
 Terraform 1.15.9; providers AWS 6.58.0 e random 3.7.2 conforme lockfiles. New Relic usa provider 3.99.3. Há versões de ferramentas adicionais fixadas nos workflows; não atualizar lockfiles apenas para revisar documentação.

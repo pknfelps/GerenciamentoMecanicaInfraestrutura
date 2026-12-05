@@ -1,0 +1,75 @@
+name: BDD integrado
+
+on:
+  workflow_dispatch:
+    inputs:
+      atendimento_commit:
+        description: 'SHA completo implantado de Atendimento'
+        required: true
+        type: string
+      os_commit:
+        description: 'SHA completo implantado de OS e do compositor'
+        required: true
+        type: string
+      catalogo_estoque_commit:
+        description: 'SHA completo implantado de Catálogo e Estoque'
+        required: true
+        type: string
+      pagamento_commit:
+        description: 'SHA completo implantado de Pagamento'
+        required: true
+        type: string
+      gateway_commit:
+        description: 'SHA completo usado na publicação do Gateway'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bdd-hom
+  cancel-in-progress: false
+
+jobs:
+  bdd:
+    runs-on: ${{ vars.BDD_RUNNER_LABEL || 'ubuntu-24.04' }}
+    environment: hom
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+      - name: Conferir prontidão e executar os cenários integrados
+        id: integrated
+        env:
+          BDD_GATEWAY_URL: ${{ vars.BDD_GATEWAY_URL }}
+          BDD_CUSTOMER_ID: ${{ vars.BDD_CUSTOMER_ID }}
+          BDD_VEHICLE_ID: ${{ vars.BDD_VEHICLE_ID }}
+          BDD_SERVICE_ID: ${{ vars.BDD_SERVICE_ID }}
+          BDD_MATERIAL_ID: ${{ vars.BDD_MATERIAL_ID }}
+          BDD_PROBE_ORDER_ID: ${{ vars.BDD_PROBE_ORDER_ID }}
+          BDD_MERCADO_PAGO_LISTEN_URL: ${{ vars.BDD_MERCADO_PAGO_LISTEN_URL }}
+          BDD_MECHANIC_TOKEN: ${{ secrets.BDD_MECHANIC_TOKEN }}
+          BDD_CUSTOMER_TOKEN: ${{ secrets.BDD_CUSTOMER_TOKEN }}
+          BDD_MERCADO_PAGO_TOKEN: ${{ secrets.BDD_MERCADO_PAGO_TOKEN }}
+          BDD_MERCADO_PAGO_WEBHOOK_SECRET: ${{ secrets.BDD_MERCADO_PAGO_WEBHOOK_SECRET }}
+          BDD_ATENDIMENTO_COMMIT: ${{ inputs.atendimento_commit }}
+          BDD_OS_COMMIT: ${{ inputs.os_commit }}
+          BDD_CATALOGO_ESTOQUE_COMMIT: ${{ inputs.catalogo_estoque_commit }}
+          BDD_PAGAMENTO_COMMIT: ${{ inputs.pagamento_commit }}
+          BDD_GATEWAY_COMMIT: ${{ inputs.gateway_commit }}
+        run: python3 tests/bdd/run_ci.py artifacts/bdd-integrado
+      - name: Publicar o relatório e as revisões
+        if: ${{ !cancelled() && (steps.integrated.outcome == 'success' || steps.integrated.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bdd-hom-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            artifacts/bdd-integrado/bdd-integrado.trx
+            artifacts/bdd-integrado/revisoes.json
+          if-no-files-found: error
