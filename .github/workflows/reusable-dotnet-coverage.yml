@@ -1,0 +1,157 @@
+name: .NET coverage
+
+on:
+  workflow_call:
+    inputs:
+      solution:
+        required: true
+        type: string
+      assembly:
+        required: true
+        type: string
+      saga_sqs:
+        type: boolean
+        default: false
+      sonar_project_key:
+        type: string
+        default: ""
+      sonar_organization:
+        type: string
+        default: ""
+    secrets:
+      SONAR_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests-and-coverage:
+    name: Tests and 80% line coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOLUTION: ${{ inputs.solution }}
+      ASSEMBLY: ${{ inputs.assembly }}
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - name: Check out the service revision
+        id: service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check out the coverage tools from this workflow revision
+        id: infrastructure
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-infrastructure
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Initialize coverage paths
+        run: |
+          echo "REPORT_DIR=$RUNNER_TEMP/service-coverage" >> "$GITHUB_ENV"
+          echo "DOTNET_COVERAGE=$RUNNER_TEMP/coverage-tools/dotnet-coverage" >> "$GITHUB_ENV"
+      - name: Restore and build
+        run: |
+          dotnet restore "$SOLUTION"
+          dotnet build "$SOLUTION" -c Release --no-restore
+      - name: Install dotnet-coverage
+        run: dotnet tool install dotnet-coverage --version 18.8.0 --tool-path "$RUNNER_TEMP/coverage-tools"
+      - name: Start local SQS for Saga tests
+        id: saga
+        if: inputs.saga_sqs
+        working-directory: .ci-infrastructure
+        run: |
+          python3 local/saga/sqs.py up
+          echo "SAGA_SQS_TEST_MANIFEST=$PWD/.aws-emulator/saga/endpoints.json" >> "$GITHUB_ENV"
+      - name: Run tests and collect coverage
+        id: collect
+        continue-on-error: true
+        run: |
+          mkdir -p "$REPORT_DIR/test-results"
+          "$DOTNET_COVERAGE" collect --settings coverage.config.xml --output "$REPORT_DIR/tests.coverage" \
+            --output-format coverage -- dotnet test "$SOLUTION" -c Release --no-build --no-restore \
+            --logger trx --results-directory "$REPORT_DIR/test-results"
+      - name: Stop local SQS
+        if: ${{ !cancelled() && steps.saga.outcome == 'success' }}
+        working-directory: .ci-infrastructure
+        run: python3 local/saga/sqs.py down
+      - name: Generate Cobertura and Visual Studio XML
+        if: ${{ !cancelled() && (steps.collect.outcome == 'success' || steps.collect.outcome == 'failure') }}
+        run: |
+          "$DOTNET_COVERAGE" merge "$REPORT_DIR/tests.coverage" --output "$REPORT_DIR/cobertura.xml" --output-format cobertura
+          "$DOTNET_COVERAGE" merge "$REPORT_DIR/tests.coverage" --output "$REPORT_DIR/visual-studio.xml" --output-format xml
+      - name: Enforce 80% line coverage and write the summary
+        if: ${{ !cancelled() && steps.service.outcome == 'success' && steps.infrastructure.outcome == 'success' }}
+        env:
+          TEST_OUTCOME: ${{ steps.collect.outcome }}
+        run: |
+          tested_sha="$(git rev-parse HEAD)"
+          test "$tested_sha" = "$GITHUB_SHA"
+          python3 .ci-infrastructure/operations/coverage_check.py "$REPORT_DIR" \
+            --assembly "$ASSEMBLY" --sha "$tested_sha" --test-outcome "$TEST_OUTCOME"
+      - name: Publish reports for the tested commit
+        if: ${{ !cancelled() && steps.service.outcome == 'success' && steps.infrastructure.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-${{ github.sha }}
+          if-no-files-found: error
+          overwrite: true
+          path: |
+            ${{ runner.temp }}/service-coverage/cobertura.xml
+            ${{ runner.temp }}/service-coverage/visual-studio.xml
+            ${{ runner.temp }}/service-coverage/summary.md
+            ${{ runner.temp }}/service-coverage/test-results/*.trx
+
+  sonar:
+    name: SonarQube Cloud
+    needs: tests-and-coverage
+    if: inputs.sonar_project_key != '' || inputs.sonar_organization != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOLUTION: ${{ inputs.solution }}
+      SONAR_PROJECT_KEY: ${{ inputs.sonar_project_key }}
+      SONAR_ORGANIZATION: ${{ inputs.sonar_organization }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: coverage-${{ github.sha }}
+          path: artifacts/coverage
+      - name: Initialize the Sonar scanner path
+        run: echo "SONAR_SCANNER=$RUNNER_TEMP/sonar-tools/dotnet-sonarscanner" >> "$GITHUB_ENV"
+      - name: Restore and install the Sonar scanner
+        run: |
+          dotnet restore "$SOLUTION"
+          dotnet tool install dotnet-sonarscanner --version 11.2.1 --tool-path "$RUNNER_TEMP/sonar-tools"
+      - name: Configure analysis for the Visual Studio XML
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          test -n "$SONAR_PROJECT_KEY" && test -n "$SONAR_ORGANIZATION" && test -n "$SONAR_TOKEN" || {
+            echo "::error::Set SONAR_PROJECT_KEY, SONAR_ORGANIZATION and SONAR_TOKEN for this service."
+            exit 1
+          }
+          "$SONAR_SCANNER" begin "/k:$SONAR_PROJECT_KEY" "/o:$SONAR_ORGANIZATION" \
+            "/d:sonar.token=$SONAR_TOKEN" /d:sonar.host.url=https://sonarcloud.io \
+            /d:sonar.cs.vscoveragexml.reportsPaths=artifacts/coverage/visual-studio.xml \
+            /d:sonar.qualitygate.wait=true
+      - name: Build for analysis
+        run: dotnet build "$SOLUTION" -c Release --no-restore --no-incremental
+      - name: Submit analysis and wait for the Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: '"$SONAR_SCANNER" end "/d:sonar.token=$SONAR_TOKEN"'
