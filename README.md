@@ -105,6 +105,31 @@ Destruir Gateway → API e autenticação → banco/email → base; API/auth ver
 
 base-provision aplica o Collector separadamente da Kustomization raiz, reinicia e aguarda rollout por 300 segundos. base-destroy remove o overlay do Collector antes dos demais manifestos e do Terraform. Atualizações isoladas do ConfigMap exigem restart.
 
+### CI reutilizável dos microsserviços
+
+O [workflow de CI dos serviços](.github/workflows/reusable-service-ci.yml) recebe os caminhos do repositório consumidor e roda os checks sobre o mesmo SHA. A cobertura reaproveita o gate de 80% e publica o artefato `coverage-<sha>` com TRX, Cobertura, XML Visual Studio e resumo. O SonarQube Cloud usa esse XML e aguarda o Quality Gate. O GitHub Actions apresenta em jobs próprios a validação dos manifests Kubernetes e o build local das imagens.
+
+O consumidor fixa o SHA de Infraestrutura na chamada. Os caminhos de overlays e Dockerfiles são relativos ao checkout do consumidor e recebem uma entrada por linha. O contexto de build é a raiz por padrão. O consumidor fornece o arquivo coverage.config.xml com o filtro de assembly e configura seu projeto e secret no SonarQube Cloud. O exemplo usa a estrutura da API existente para mostrar os parâmetros.
+
+~~~yaml
+jobs:
+  ci:
+    uses: pknfelps/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-ci.yml@<sha-da-infraestrutura>
+    with:
+      solution: GerenciamentoMecanicaSistema.slnx
+      assembly: GerenciamentoMecanicaSistema
+      kubernetes_overlays: |
+        deploy/kubernetes/overlays/hom
+        deploy/kubernetes/overlays/prd
+      dockerfiles: GerenciamentoMecanicaSistema/Dockerfile
+      sonar_project_key: ${{ vars.SONAR_PROJECT_KEY }}
+      sonar_organization: ${{ vars.SONAR_ORGANIZATION }}
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+~~~
+
+Para os testes de Saga que usam SQS local, o consumidor passa `saga_sqs: true`.
+
 ## Observabilidade vigente
 
 Collector Contrib 0.161.0 em observability, uma réplica/Recreate, requests 100m/128Mi e limits 500m/256Mi, GOMEMLIMIT 192MiB. Executa sem root, filesystem somente leitura, token Kubernetes apenas no pod para RBAC de leitura. Recebe OTLP HTTP/4318 por Service interno; isso não constitui isolamento entre pods por NetworkPolicy. Probes/13133 verificam o processo, não a entrega ao destino externo.

@@ -1,0 +1,135 @@
+name: Service CI
+
+on:
+  workflow_call:
+    inputs:
+      solution:
+        description: Path to the service's .NET solution
+        required: true
+        type: string
+      assembly:
+        description: Production assembly used for the coverage gate
+        required: true
+        type: string
+      saga_sqs:
+        description: Start local SQS for the service's Saga tests
+        type: boolean
+        default: false
+      sonar_project_key:
+        required: true
+        type: string
+      sonar_organization:
+        required: true
+        type: string
+      kubernetes_overlays:
+        description: One Kustomize directory per line, relative to the service checkout
+        required: true
+        type: string
+      dockerfiles:
+        description: One Dockerfile path per line, relative to the service checkout
+        required: true
+        type: string
+      docker_context:
+        description: Local build context shared by the Dockerfiles
+        type: string
+        default: .
+    secrets:
+      SONAR_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quality:
+    name: .NET quality
+    uses: ./.github/workflows/reusable-dotnet-coverage.yml
+    with:
+      solution: ${{ inputs.solution }}
+      assembly: ${{ inputs.assembly }}
+      saga_sqs: ${{ inputs.saga_sqs }}
+      sonar_project_key: ${{ inputs.sonar_project_key }}
+      sonar_organization: ${{ inputs.sonar_organization }}
+      require_sonar: true
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  manifests:
+    name: Kubernetes manifests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
+        with:
+          version: v1.36.0
+      - name: Install kubeconform
+        run: |
+          install_dir="$(mktemp -d "$RUNNER_TEMP/kubeconform.XXXXXX")"
+          curl --fail --silent --show-error --location --retry 3 \
+            'https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz' \
+            --output "$install_dir/kubeconform.tar.gz"
+          printf '%s  %s\n' '9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883' \
+            "$install_dir/kubeconform.tar.gz" | sha256sum --check
+          tar -xzf "$install_dir/kubeconform.tar.gz" -C "$install_dir" kubeconform
+          printf '%s\n' "$install_dir" >> "$GITHUB_PATH"
+      - name: Render and validate each overlay
+        env:
+          OVERLAYS: ${{ inputs.kubernetes_overlays }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          rendered="$(mktemp -d "$RUNNER_TEMP/service-manifests.XXXXXX")/manifest.yaml"
+          count=0
+          while IFS= read -r overlay; do
+            [[ -n "$overlay" ]] || continue
+            printf 'Checking Kustomize directory %s at %s\n' "$overlay" "$GITHUB_SHA"
+            test -d "$overlay"
+            kubectl kustomize -- "$overlay" > "$rendered"
+            test -s "$rendered"
+            kubeconform -strict -summary -kubernetes-version 1.36.0 "$rendered"
+            count=$((count + 1))
+          done <<< "$OVERLAYS"
+          if (( count == 0 )); then
+            echo '::error::Provide at least one Kustomize directory.'
+            exit 1
+          fi
+          printf 'Validated %s Kustomize directories at %s.\n' "$count" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  image:
+    name: Docker image build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build each image
+        env:
+          DOCKERFILES: ${{ inputs.dockerfiles }}
+          BUILD_CONTEXT: ${{ inputs.docker_context }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -d "$BUILD_CONTEXT"
+          count=0
+          while IFS= read -r dockerfile; do
+            [[ -n "$dockerfile" ]] || continue
+            printf 'Building %s at %s\n' "$dockerfile" "$GITHUB_SHA"
+            test -f "$dockerfile"
+            count=$((count + 1))
+            docker build --file "$dockerfile" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "service-ci:sha-$GITHUB_SHA-$count" -- "$BUILD_CONTEXT"
+          done <<< "$DOCKERFILES"
+          if (( count == 0 )); then
+            echo '::error::Provide at least one Dockerfile.'
+            exit 1
+          fi
+          printf 'Built %s Docker images at %s.\n' "$count" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

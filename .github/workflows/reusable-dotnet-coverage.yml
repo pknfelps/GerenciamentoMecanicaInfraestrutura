@@ -18,6 +18,9 @@ on:
       sonar_organization:
         type: string
         default: ""
+      require_sonar:
+        type: boolean
+        default: false
     secrets:
       SONAR_TOKEN:
         required: false
@@ -112,7 +115,7 @@ jobs:
   sonar:
     name: SonarQube Cloud
     needs: tests-and-coverage
-    if: inputs.sonar_project_key != '' || inputs.sonar_organization != ''
+    if: inputs.require_sonar || inputs.sonar_project_key != '' || inputs.sonar_organization != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
