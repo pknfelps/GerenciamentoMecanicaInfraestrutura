@@ -17,6 +17,7 @@ REQUIRED_JOBS = {
     "SonarQube Cloud",
     "Kubernetes manifests",
     "Docker image build",
+    "Public OpenAPI",
 }
 SOURCE_REVISION = "mecanica/source-revision"
 DEPLOYMENT_REVISION = "deployment.kubernetes.io/revision"

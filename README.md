@@ -109,19 +109,20 @@ base-provision aplica o Collector separadamente da Kustomization raiz, reinicia 
 
 O [workflow de CI dos serviços](.github/workflows/reusable-service-ci.yml) recebe os caminhos do repositório consumidor e roda os checks sobre o mesmo SHA. A cobertura reaproveita o gate de 80% e publica o artefato `coverage-<sha>` com TRX, Cobertura, XML Visual Studio e resumo. O SonarQube Cloud usa esse XML e aguarda o Quality Gate. O GitHub Actions apresenta em jobs próprios a validação dos manifests Kubernetes e o build local das imagens.
 
-O consumidor fixa o SHA de Infraestrutura na chamada. Os caminhos de overlays e Dockerfiles são relativos ao checkout do consumidor e recebem uma entrada por linha. O contexto de build é a raiz por padrão. O consumidor fornece o arquivo coverage.config.xml com o filtro de assembly e configura seu projeto e secret no SonarQube Cloud. O exemplo usa a estrutura da API existente para mostrar os parâmetros.
+O consumidor fixa o SHA de Infraestrutura na chamada. Os caminhos de overlays e Dockerfiles são relativos ao checkout do consumidor e recebem uma entrada por linha. O contexto de build é a raiz por padrão. O consumidor fornece o arquivo coverage.config.xml com o filtro de assembly e configura seu projeto e secret no SonarQube Cloud. O exemplo usa o projeto de Atendimento.
 
 ~~~yaml
 jobs:
   ci:
     uses: pknfelps/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-ci.yml@<sha-da-infraestrutura>
     with:
-      solution: GerenciamentoMecanicaSistema.slnx
-      assembly: GerenciamentoMecanicaSistema
+      solution: GerenciamentoMecanicaAtendimento.slnx
+      assembly: GerenciamentoMecanicaAtendimento
       kubernetes_overlays: |
         deploy/kubernetes/overlays/hom
         deploy/kubernetes/overlays/prd
-      dockerfiles: GerenciamentoMecanicaSistema/Dockerfile
+      openapi_projects: '{"atendimento":"src/GerenciamentoMecanicaAtendimento/GerenciamentoMecanicaAtendimento.csproj"}'
+      dockerfiles: src/GerenciamentoMecanicaAtendimento/Dockerfile
       sonar_project_key: ${{ vars.SONAR_PROJECT_KEY }}
       sonar_organization: ${{ vars.SONAR_ORGANIZATION }}
     secrets:
@@ -137,6 +138,22 @@ O [workflow de deploy](.github/workflows/reusable-service-deploy.yml) recebe o S
 O workflow aceita `develop` para `hom` e `main` para `prd`. A revisão deve pertencer à branch de destino. Use uma execução de `.github/workflows/ci.yml` por `push` ou disparo manual, com as verificações da CI reutilizável aprovadas para o SHA exato e o artefato `coverage-<sha>` disponível na primeira publicação. Cada ambiente fornece `AWS_REGION` e `AWS_ROLE_ARN`. Um workload que usa outra variável de role no mesmo repositório pode informar `aws_role_variable`. A role precisa publicar e consultar o repositório ECR imutável do serviço, descrever o cluster EKS e aplicar e verificar recursos no namespace do serviço.
 
 A tag imutável `sha-<sha>-ci-<run-id>-<tentativa>` relaciona o digest à evidência original. Para reaplicar, informe o SHA, a execução, a tentativa e `image_digest` do deploy anterior. O workflow confere os checks da tentativa original e a associação no ECR, inclusive depois de expirar o artefato de cobertura. Em seguida, aplica o overlay por digest, verifica o Deployment e os Pods prontos e salva o registro `service-deploy.json` no GitHub Actions.
+
+### Contratos OpenAPI por revisão
+
+O [mapa público](config/public-routes.json) identifica os destinos, métodos, paths e perfis acordados na REQ-03. A CI de cada repositório gera seus OpenAPI 3.0 a partir dos projetos ASP.NET Core indicados em `openapi_projects`, com configuração local descartável. O repositório de OS informa dois projetos, `os` e `compositor`. Cada documento é comparado ao mapa e publicado no artefato `openapi-<sha>` com seu SHA-256.
+
+O deploy recebe `openapi_component`, baixa o contrato da CI aprovada e o publica antes de aplicar o overlay. O S3 usa `contracts/<componente>/<sha>/openapi.json` e `openapi.json.sha256` com metadados de repositório e commit. A role do serviço precisa de leitura e escrita no seu prefixo. Uma republicação só é aceita com bytes e metadados iguais. Se o artefato expirar, o deploy pode usar o contrato já verificado no S3.
+
+O workflow do Gateway confere os contratos no plano e antes de aplicar. Enquanto o ambiente usa a API original, aplica a conferência do mapa público a AuthFunction. Quando o resolvedor de releases informar o objeto `serviceRevisions` com todos os SHAs implantados, o workflow valida também os cinco contratos dos workloads .NET.
+
+~~~bash
+python3 operations/openapi_contract.py download-release \
+  --revisions gateway/.inputs/service-revisions.json \
+  --map-revision "$(git rev-parse HEAD)" --directory gateway/.inputs/public
+~~~
+
+A evidência registra o SHA do contrato, o SHA do mapa e o SHA-256 dos bytes verificados.
 
 ## Observabilidade vigente
 

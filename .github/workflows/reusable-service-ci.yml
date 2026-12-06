@@ -25,6 +25,10 @@ on:
         description: One Kustomize directory per line, relative to the service checkout
         required: true
         type: string
+      openapi_projects:
+        description: JSON object mapping each public component to its ASP.NET Core project file
+        required: true
+        type: string
       dockerfiles:
         description: One Dockerfile path per line, relative to the service checkout
         required: true
@@ -133,3 +137,62 @@ jobs:
             exit 1
           fi
           printf 'Built %s Docker images at %s.\n' "$count" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  openapi:
+    name: Public OpenAPI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-infrastructure
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Generate and validate the OpenAPI documents from this commit
+        env:
+          PROJECTS: ${{ inputs.openapi_projects }}
+          MAP_REVISION: ${{ job.workflow_sha }}
+          ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=1;Database=openapi
+          Jwt__Issuer: openapi-build
+          Jwt__Audience: openapi-build
+          Inbox__Enabled: 'false'
+          Outbox__Enabled: 'false'
+          Notifications__Enabled: 'false'
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C .ci-infrastructure rev-parse HEAD)" = "$MAP_REVISION"
+          Jwt__Key="$(openssl rand -hex 32)"
+          export Jwt__Key
+          projects="$(jq -er '
+            select(type == "object" and length > 0)
+            | to_entries[]
+            | select(.key | test("^[a-z0-9]+(-[a-z0-9]+)*$"))
+            | select(.value | type == "string" and endswith(".csproj") and (test("[[:cntrl:]]") | not))
+            | [.key, .value] | @tsv' <<< "$PROJECTS")"
+          [[ "$(wc -l <<< "$projects")" = "$(jq -r length <<< "$PROJECTS")" ]]
+          while IFS=$'\t' read -r component project; do
+            project="$(realpath -e -- "$project")"
+            [[ "$project" == "$GITHUB_WORKSPACE/"* && -f "$project" ]]
+            directory="$RUNNER_TEMP/service-openapi/$component"
+            mkdir -p "$directory"
+            dotnet build "$project" -c Release --nologo \
+              -p:OpenApiGenerateDocuments=true "-p:OpenApiDocumentsDirectory=$directory"
+            python3 .ci-infrastructure/operations/openapi_contract.py package \
+              --component "$component" --revision "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY" \
+              --map-revision "$MAP_REVISION" --directory "$directory" | tee -a "$GITHUB_STEP_SUMMARY"
+          done <<< "$projects"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openapi-${{ github.sha }}
+          path: ${{ runner.temp }}/service-openapi
+          if-no-files-found: error
+          overwrite: true
