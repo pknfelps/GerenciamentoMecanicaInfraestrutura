@@ -138,10 +138,11 @@ jobs:
         id: kubeconfig
         run: aws eks update-kubeconfig --region us-east-1 --name "mecanica-$TARGET_ENVIRONMENT-eks"
       - name: Apply base Kubernetes manifests
-        run: kubectl apply -k kubernetes
+        run: |
+          kubectl apply -k kubernetes/workload-namespaces
+          kubectl apply -k kubernetes
       - name: Configure Saga recovery access
         run: |
-          kubectl apply -f kubernetes/saga-recovery/namespaces.yaml
           kubectl apply -f kubernetes/saga-recovery/admission.yaml
 
           for namespace in os catalogo-estoque pagamento; do

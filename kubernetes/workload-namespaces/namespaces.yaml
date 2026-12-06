@@ -1,6 +1,11 @@
 apiVersion: v1
 kind: Namespace
 metadata:
+  name: atendimento
+---
+apiVersion: v1
+kind: Namespace
+metadata:
   name: os
 ---
 apiVersion: v1
@@ -12,3 +17,8 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: pagamento
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: compositor

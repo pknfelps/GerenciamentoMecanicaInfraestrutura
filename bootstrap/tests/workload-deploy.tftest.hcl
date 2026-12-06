@@ -80,3 +80,50 @@ run "workload_repositories_and_roles" {
     error_message = "Cada role deve consultar o próprio cluster e publicar somente sua imagem e seus contratos no S3."
   }
 }
+
+run "base_workload_eks_access" {
+  command = plan
+
+  assert {
+    condition = toset(keys(aws_iam_policy.base_workload_eks_access)) == toset(["hom", "prd"]) && alltrue([
+      for environment, policy in aws_iam_policy.base_workload_eks_access : (
+        one([
+          for statement in jsondecode(policy.policy).Statement : statement
+          if try(statement.Sid, "") == "CreateWorkloadAccessEntries"
+          ]).Condition == {
+          StringEquals = {
+            "eks:accessEntryType" = "STANDARD"
+            "eks:principalArn" = [
+              for component in ["atendimento", "catalogo-estoque", "compositor", "os", "pagamento"] :
+              "arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${environment}-${component}-github"
+            ]
+          }
+          Null = { "eks:kubernetesGroups" = "true", "eks:username" = "true" }
+        }
+      )
+    ])
+    error_message = "A role da base deve criar entradas STANDARD para as roles do ambiente, sem grupos ou username personalizados."
+  }
+
+  assert {
+    condition = alltrue([
+      for environment, policy in aws_iam_policy.base_workload_eks_access :
+      {
+        for statement in jsondecode(policy.policy).Statement :
+        statement.Resource => statement.Condition
+        if statement.Action == "eks:AssociateAccessPolicy"
+        } == {
+        for component in ["atendimento", "catalogo-estoque", "compositor", "os", "pagamento"] :
+        "arn:aws:eks:us-east-1:121754142617:access-entry/mecanica-${environment}-eks/role/121754142617/mecanica-${environment}-${component}-github/*" => {
+          StringEquals = {
+            "eks:accessScope" = "namespace"
+            "eks:policyArn"   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSEditPolicy"
+          }
+          "ForAllValues:StringEquals" = { "eks:namespaces" = [component] }
+          Null                        = { "eks:namespaces" = "false" }
+        }
+      }
+    ])
+    error_message = "A role da base deve associar apenas a policy de edição e somente no namespace correspondente a cada workload."
+  }
+}

@@ -36,7 +36,11 @@ O [banco](https://github.com/pknfelps/GerenciamentoMecanicaBancoDados) administr
 
 Gateway público HTTPS → VPC Link → NLB interno HTTP/80 → NodePort/30080 → API/8080. A outra integração encaminha as sete operações de identidade à versão numérica da AuthFunction. API, Lambda e RDS usam rede privada; NAT atende saídas necessárias. Endpoint administrativo EKS e endpoint público Gateway têm finalidades distintas. [Diagrama completo e limites de rede](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/diagramas/COMPONENTES.md).
 
-Hom/develop e prd/main têm configurações separadas, uma VPC/EKS por ambiente, um nó t3.small (mínimo/desejado/máximo 1). HPA da API permite 1–3 réplicas, sem ampliar nós ou garantir alta disponibilidade. Metrics Server e Pod Identity Agent são declarados como add-ons do EKS; não há EBS CSI em uso. EKS, NLB e identidade do Collector pertencem à base, RDS ao banco, regras de saída da autenticação ao SAM.
+Hom/develop e prd/main têm configurações separadas, uma VPC e um cluster EKS por ambiente. Cada cluster começa com um nó `t3.medium` (mínimo, desejado e máximo em 1) para acomodar os cinco workloads, os pods da base e um pod extra durante o rollout. Metrics Server e Pod Identity Agent são add-ons do EKS. EKS, NLB e Collector pertencem à base. O RDS pertence ao banco, e o SAM administra as regras de saída da autenticação.
+
+A base cria os namespaces `atendimento`, `os`, `catalogo-estoque`, `pagamento` e `compositor` antes de aplicar as políticas de retomada da Saga. Os namespaces pertencem ao ciclo do cluster. Cada role de deploy tem uma entrada EKS dedicada com `AmazonEKSEditPolicy` no próprio namespace. A role do Compositor é independente da role de OS.
+
+Na validação em Hom, execute `kubectl -n <namespace-do-workload> get deployments` com a identidade real de cada pipeline. A consulta deve funcionar no namespace da role. Repita em outro namespace e confira a resposta `Forbidden`, inclusive entre OS e Compositor. O plano do bootstrap deve ser aplicado antes da base para que as roles e permissões necessárias já existam.
 
 ## Saga da Fase 4
 
