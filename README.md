@@ -130,6 +130,14 @@ jobs:
 
 Para os testes de Saga que usam SQS local, o consumidor passa `saga_sqs: true`.
 
+### Deploy reutilizável dos microsserviços
+
+O [workflow de deploy](.github/workflows/reusable-service-deploy.yml) recebe o SHA do serviço, a execução e a tentativa da CI, o repositório ECR e os caminhos do Dockerfile e do overlay. O consumidor fixa o SHA de Infraestrutura e concede `actions: read`, `contents: read` e `id-token: write`.
+
+O workflow aceita `develop` para `hom` e `main` para `prd`. A revisão deve pertencer à branch de destino. Use uma execução de `.github/workflows/ci.yml` por `push` ou disparo manual, com as verificações da CI reutilizável aprovadas para o SHA exato e o artefato `coverage-<sha>` disponível na primeira publicação. Cada ambiente fornece `AWS_REGION` e `AWS_ROLE_ARN`. Um workload que usa outra variável de role no mesmo repositório pode informar `aws_role_variable`. A role precisa publicar e consultar o repositório ECR imutável do serviço, descrever o cluster EKS e aplicar e verificar recursos no namespace do serviço.
+
+A tag imutável `sha-<sha>-ci-<run-id>-<tentativa>` relaciona o digest à evidência original. Para reaplicar, informe o SHA, a execução, a tentativa e `image_digest` do deploy anterior. O workflow confere os checks da tentativa original e a associação no ECR, inclusive depois de expirar o artefato de cobertura. Em seguida, aplica o overlay por digest, verifica o Deployment e os Pods prontos e salva o registro `service-deploy.json` no GitHub Actions.
+
 ## Observabilidade vigente
 
 Collector Contrib 0.161.0 em observability, uma réplica/Recreate, requests 100m/128Mi e limits 500m/256Mi, GOMEMLIMIT 192MiB. Executa sem root, filesystem somente leitura, token Kubernetes apenas no pod para RBAC de leitura. Recebe OTLP HTTP/4318 por Service interno; isso não constitui isolamento entre pods por NetworkPolicy. Probes/13133 verificam o processo, não a entrega ao destino externo.

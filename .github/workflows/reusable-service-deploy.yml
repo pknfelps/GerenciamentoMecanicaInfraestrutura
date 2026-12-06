@@ -1,0 +1,361 @@
+name: Service deploy to EKS
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: Deployment environment (hom or prd)
+        required: true
+        type: string
+      revision:
+        description: Full SHA of the service commit tested by CI
+        required: true
+        type: string
+      ci_run_id:
+        description: ID of CI run for the tested commit in this repository
+        required: true
+        type: string
+      ci_run_attempt:
+        description: Approved attempt of the CI run
+        type: number
+        default: 1
+      ecr_repository:
+        description: ECR repository name (mecanica/<component>)
+        required: true
+        type: string
+      dockerfile:
+        required: true
+        type: string
+      docker_context:
+        type: string
+        default: .
+      overlay:
+        description: Kustomize directory in the service repository
+        required: true
+        type: string
+      namespace:
+        required: true
+        type: string
+      deployment:
+        required: true
+        type: string
+      container:
+        required: true
+        type: string
+      aws_role_variable:
+        description: GitHub Environment variable containing the AWS deploy role ARN
+        type: string
+        default: AWS_ROLE_ARN
+      image_digest:
+        description: Published digest to reapply using the original CI run and attempt
+        type: string
+        default: ""
+    outputs:
+      image_digest:
+        value: ${{ jobs.deploy.outputs.digest }}
+      image_uri:
+        value: ${{ jobs.deploy.outputs.image_uri }}
+      deployment_revision:
+        value: ${{ jobs.deploy.outputs.deployment_revision }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eks-deploy-${{ inputs.ecr_repository }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  REVISION: ${{ inputs.revision }}
+  CI_RUN_ID: ${{ inputs.ci_run_id }}
+  CI_ATTEMPT: ${{ inputs.ci_run_attempt }}
+  DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+  ECR_REPOSITORY: ${{ inputs.ecr_repository }}
+  REQUESTED_DIGEST: ${{ inputs.image_digest }}
+  NAMESPACE: ${{ inputs.namespace }}
+  DEPLOYMENT: ${{ inputs.deployment }}
+  CONTAINER: ${{ inputs.container }}
+  OVERLAY: ${{ inputs.overlay }}
+  AWS_ACCOUNT_ID: '121754142617'
+  AWS_PAGER: ''
+
+jobs:
+  evidence:
+    name: Verify the service CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ci_url: ${{ steps.ci.outputs.url }}
+      coverage_url: ${{ steps.coverage.outputs.url }}
+      coverage: ${{ steps.coverage.outputs.coverage }}
+      passed_tests: ${{ steps.coverage.outputs.passed_tests }}
+    steps:
+      - name: Check target environment and inputs
+        run: |
+          case "$DEPLOY_ENVIRONMENT:$GITHUB_REF" in
+            hom:refs/heads/develop|prd:refs/heads/main) ;;
+            *) echo '::error::Use develop/hom or main/prd.'; exit 1 ;;
+          esac
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$CI_RUN_ID" =~ ^[1-9][0-9]*$ && "$CI_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          [[ "$ECR_REPOSITORY" =~ ^mecanica/[a-z0-9]+([._-][a-z0-9]+)*$ ]]
+          [[ -z "$REQUESTED_DIGEST" || "$REQUESTED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          for name in "$NAMESPACE" "$DEPLOYMENT" "$CONTAINER"; do
+            [[ "$name" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]
+          done
+
+      - name: Check out the target branch history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out deploy tools from this workflow revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .deploy-infrastructure
+          persist-credentials: false
+
+      - name: Require successful CI for this exact commit
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git merge-base --is-ancestor "$REVISION" "$GITHUB_SHA" || {
+            echo '::error::The selected commit does not belong to the target branch history.'
+            exit 1
+          }
+          python3 .deploy-infrastructure/operations/service_deploy.py evidence
+          printf 'url=%s/%s/actions/runs/%s/attempts/%s\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$CI_RUN_ID" "$CI_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Find the approved CI coverage artifact
+        id: artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/artifacts" \
+            -f name="coverage-$REVISION" --method GET \
+            --jq '.artifacts[] | select(.expired == false) | .id')"
+          [[ -z "$artifact" || "$artifact" =~ ^[1-9][0-9]*$ ]]
+          printf 'id=%s\n' "$artifact" >> "$GITHUB_OUTPUT"
+
+      - name: Get the original CI coverage report
+        if: steps.artifact.outputs.id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.ci_run_id }}
+          artifact-ids: ${{ steps.artifact.outputs.id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/approved-coverage
+
+      - name: Read test and coverage evidence
+        id: coverage
+        if: steps.artifact.outputs.id != ''
+        env:
+          ARTIFACT_ID: ${{ steps.artifact.outputs.id }}
+        run: |
+          summary="$RUNNER_TEMP/approved-coverage/summary.md"
+          grep -Fx -- "- Commit testado \`$REVISION\`" "$summary"
+          grep -Fx -- '**Aprovado**' "$summary"
+          tests="$(sed -nE 's/^- Testes aprovados ([1-9][0-9]*)$/\1/p' "$summary")"
+          coverage="$(sed -nE 's/^- Linhas cobertas [0-9]+ de [1-9][0-9]* \(([0-9]+\.[0-9]{2})%\)$/\1/p' "$summary")"
+          [[ "$tests" =~ ^[1-9][0-9]*$ && "$coverage" =~ ^[0-9]+\.[0-9]{2}$ ]]
+          jq -en --arg coverage "$coverage" '($coverage | tonumber) >= 80 and ($coverage | tonumber) <= 100' > /dev/null
+          printf 'passed_tests=%s\ncoverage=%s\nurl=%s/%s/actions/runs/%s/artifacts/%s\n' \
+            "$tests" "$coverage" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$CI_RUN_ID" "$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Publish and roll out by digest
+    needs: evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+      image_uri: ${{ steps.image.outputs.uri }}
+      deployment_revision: ${{ steps.rollout.outputs.revision }}
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      DOCKERFILE: ${{ inputs.dockerfile }}
+      BUILD_CONTEXT: ${{ inputs.docker_context }}
+      CI_URL: ${{ needs.evidence.outputs.ci_url }}
+      COVERAGE_URL: ${{ needs.evidence.outputs.coverage_url }}
+      COVERAGE: ${{ needs.evidence.outputs.coverage }}
+      PASSED_TESTS: ${{ needs.evidence.outputs.passed_tests }}
+    steps:
+      - name: Check out the approved service commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+
+      - name: Check out deploy tools from this workflow revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .deploy-infrastructure
+          persist-credentials: false
+
+      - name: Resolve service paths
+        id: paths
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          mv -- .deploy-infrastructure "$RUNNER_TEMP/deploy-infrastructure"
+          printf 'KUBECONFIG=%s/service-kubeconfig\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          root="$(realpath -e -- "$GITHUB_WORKSPACE")"
+          dockerfile="$(realpath -e -- "$DOCKERFILE")"
+          context="$(realpath -e -- "$BUILD_CONTEXT")"
+          overlay="$(realpath -e -- "$OVERLAY")"
+          [[ "$dockerfile" == "$root/"* && -f "$dockerfile" ]]
+          [[ ( "$context" == "$root" || "$context" == "$root/"* ) && -d "$context" ]]
+          [[ "$overlay" == "$root/"* && -d "$overlay" ]]
+          [[ ! "$dockerfile$context$overlay" =~ [[:cntrl:]] ]]
+          printf 'dockerfile=%s\ncontext=%s\noverlay=%s\n' "$dockerfile" "$context" "$overlay" >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars[inputs.aws_role_variable] }}
+          allowed-account-ids: '121754142617'
+          role-session-name: service-deploy-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Discover an image published for this CI attempt
+        id: ecr
+        run: |
+          registry="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+          repository="$registry/$ECR_REPOSITORY"
+          metadata="$(aws ecr describe-repositories --registry-id "$AWS_ACCOUNT_ID" --repository-names "$ECR_REPOSITORY")"
+          jq -e --arg url "$repository" \
+            '.repositories | length == 1 and .[0].repositoryUri == $url and .[0].imageTagMutability == "IMMUTABLE"' \
+            <<< "$metadata" > /dev/null
+          tag="sha-$REVISION-ci-$CI_RUN_ID-$CI_ATTEMPT"
+          lookup="$(aws ecr batch-get-image --registry-id "$AWS_ACCOUNT_ID" \
+            --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag")"
+          if jq -e '.images | length == 0' <<< "$lookup" > /dev/null; then
+            jq -e '.failures | length == 1 and .[0].failureCode == "ImageNotFound"' <<< "$lookup" > /dev/null
+            if [[ -z "$COVERAGE_URL" ]]; then
+              echo '::error::Publishing the first image for this CI attempt requires the CI coverage artifact.'
+              exit 1
+            fi
+            digest=''
+          else
+            digest="$(jq -er 'select((.images | length) == 1 and (.failures | length) == 0) | .images[0].imageId.imageDigest' <<< "$lookup")"
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          fi
+          if [[ -n "$REQUESTED_DIGEST" && "$digest" != "$REQUESTED_DIGEST" ]]; then
+            echo '::error::The digest does not match the immutable tag for the selected SHA and CI attempt.'
+            exit 1
+          fi
+          printf 'repository=%s\ntag=%s\nexisting_digest=%s\n' "$repository" "$tag" "$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to ECR
+        if: steps.ecr.outputs.existing_digest == ''
+        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+
+      - name: Set up Buildx
+        if: steps.ecr.outputs.existing_digest == ''
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Publish the approved commit
+        id: build
+        if: steps.ecr.outputs.existing_digest == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.paths.outputs.context }}
+          file: ${{ steps.paths.outputs.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          build-args: SOURCE_REVISION_ID=${{ inputs.revision }}
+          labels: |
+            org.opencontainers.image.revision=${{ inputs.revision }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            mecanica.ci.run=${{ needs.evidence.outputs.ci_url }}
+            mecanica.ci.line-coverage=${{ needs.evidence.outputs.coverage }}
+            mecanica.ci.tests-passed=${{ needs.evidence.outputs.passed_tests }}
+          tags: ${{ steps.ecr.outputs.repository }}:${{ steps.ecr.outputs.tag }}
+
+      - name: Record the published digest
+        id: image
+        env:
+          REPOSITORY_URI: ${{ steps.ecr.outputs.repository }}
+          TAG: ${{ steps.ecr.outputs.tag }}
+          EXPECTED_DIGEST: ${{ steps.ecr.outputs.existing_digest || steps.build.outputs.digest }}
+        run: |
+          [[ "$EXPECTED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          actual="$(aws ecr batch-get-image --registry-id "$AWS_ACCOUNT_ID" --repository-name "$ECR_REPOSITORY" \
+            --image-ids "imageTag=$TAG" --query 'images[0].imageId.imageDigest' --output text)"
+          test "$actual" = "$EXPECTED_DIGEST"
+          printf 'digest=%s\nuri=%s@%s\n' "$actual" "$REPOSITORY_URI" "$actual" >> "$GITHUB_OUTPUT"
+          {
+            printf '### Image publication\n\n- Commit `%s`\n- [CI attempt](%s)\n- SonarQube Cloud Quality Gate passed\n- Image `%s@%s`\n' \
+              "$REVISION" "$CI_URL" "$REPOSITORY_URI" "$actual"
+            if [[ -n "$COVERAGE_URL" ]]; then
+              printf -- '- Tests passed %s\n- [Line coverage %s%%](%s)\n' "$PASSED_TESTS" "$COVERAGE" "$COVERAGE_URL"
+            else
+              printf -- '- Digest reused. Coverage artifact unavailable in GitHub Actions.\n'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
+        with:
+          version: v1.36.0
+
+      - name: Render and apply the digest-pinned overlay
+        env:
+          OVERLAY: ${{ steps.paths.outputs.overlay }}
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+          RENDERED_OVERLAY: ${{ runner.temp }}/service-overlay.yaml
+        run: |
+          python3 "$RUNNER_TEMP/deploy-infrastructure/operations/service_deploy.py" render
+          aws eks update-kubeconfig --name "mecanica-$DEPLOY_ENVIRONMENT-eks" --kubeconfig "$KUBECONFIG"
+          kubectl --namespace "$NAMESPACE" apply --dry-run=server --filename "$RENDERED_OVERLAY"
+          kubectl --namespace "$NAMESPACE" apply --filename "$RENDERED_OVERLAY"
+
+      - name: Verify the Deployment, ReplicaSet and ready Pods
+        id: rollout
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          REUSED_DIGEST: ${{ steps.ecr.outputs.existing_digest }}
+        run: |
+          kubectl --namespace "$NAMESPACE" rollout status "deployment/$DEPLOYMENT" --timeout=600s
+          result="$(python3 "$RUNNER_TEMP/deploy-infrastructure/operations/service_deploy.py" verify)"
+          deployment_revision="$(jq -er '.deploymentRevision' <<< "$result")"
+          printf 'revision=%s\n' "$deployment_revision" >> "$GITHUB_OUTPUT"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          jq --arg repository "$GITHUB_REPOSITORY" --arg commit "$REVISION" --arg environment "$DEPLOY_ENVIRONMENT" \
+            --arg deployment "$NAMESPACE/$DEPLOYMENT" --arg image "$IMAGE_URI" --arg imageDigest "$IMAGE_DIGEST" \
+            --arg ci "$CI_URL" --arg report "$COVERAGE_URL" --argjson coverage "${COVERAGE:-null}" --argjson tests "${PASSED_TESTS:-null}" \
+            --arg run "$run_url" --arg reused "$REUSED_DIGEST" \
+            '. + {repository: $repository, commit: $commit, environment: $environment, deployment: $deployment,
+              image: $image, imageDigest: $imageDigest, reusedImage: ($reused != ""),
+              ci: {run: $ci, coverageReport: (if $report == "" then null else $report end), lineCoverage: $coverage, testsPassed: $tests, qualityGate: "passed"},
+              workflowRun: $run, rollout: "verified"}' <<< "$result" > "$RUNNER_TEMP/service-deploy.json"
+          printf '### Verified rollout\n\n- Environment `%s`\n- Deployment `%s/%s` revision `%s`\n- Ready Pods `%s`\n' \
+            "$DEPLOY_ENVIRONMENT" "$NAMESPACE" "$DEPLOYMENT" "$deployment_revision" \
+            "$(jq -r '.readyPods | join(", ")' <<< "$result")" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the deploy record
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: deploy-${{ inputs.namespace }}-${{ inputs.environment }}-${{ inputs.revision }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/service-deploy.json
+          if-no-files-found: error
