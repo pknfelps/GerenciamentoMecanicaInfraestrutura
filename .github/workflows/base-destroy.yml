@@ -91,7 +91,7 @@ jobs:
           name="mecanica-$TARGET_ENVIRONMENT-email"
           functions="$(aws lambda list-functions --query "Functions[?FunctionName=='$name'].FunctionName" --output json)"
           if ! jq -e 'type == "array" and length == 0' <<< "$functions" > /dev/null; then
-            echo "::error::$TARGET_ENVIRONMENT: Lambda $name encontrada ou resposta invalida. Conclua email-destroy."
+            echo "::error::$TARGET_ENVIRONMENT: Lambda $name encontrada ou resposta invalida. Conclua serverless-destroy com component=email."
             exit 1
           fi
 
@@ -99,7 +99,7 @@ jobs:
             --query 'SecurityGroups[].{Id:GroupId,Egress:IpPermissionsEgress}' --output json)"
           if ! jq -e 'type == "array" and all(.[]; (.Id | type == "string" and startswith("sg-")) and (.Egress | type == "array" and length == 0))' \
             <<< "$groups" > /dev/null; then
-            echo "::error::$TARGET_ENVIRONMENT: regras de saida de $name remanescentes ou resposta invalida. Conclua email-destroy."
+            echo "::error::$TARGET_ENVIRONMENT: regras de saida de $name remanescentes ou resposta invalida. Conclua serverless-destroy com component=email."
             exit 1
           fi
           group_ids="$(jq -r '.[].Id' <<< "$groups")"
@@ -107,7 +107,7 @@ jobs:
             interfaces="$(aws ec2 describe-network-interfaces --filters "Name=group-id,Values=$group" \
               --query 'NetworkInterfaces[].NetworkInterfaceId' --output json)"
             if ! jq -e 'type == "array" and length == 0' <<< "$interfaces" > /dev/null; then
-              echo "::error::$TARGET_ENVIRONMENT: ENIs de email no SG $group pendentes ou resposta invalida. Aguarde a liberacao e repita email-destroy."
+              echo "::error::$TARGET_ENVIRONMENT: ENIs de email no SG $group pendentes ou resposta invalida. Aguarde a liberacao e repita serverless-destroy com component=email."
               exit 1
             fi
           done
@@ -202,7 +202,7 @@ jobs:
           name="mecanica-$TARGET_ENVIRONMENT-email"
           functions="$(aws lambda list-functions --query "Functions[?FunctionName=='$name'].FunctionName" --output json)"
           if ! jq -e 'type == "array" and length == 0' <<< "$functions" > /dev/null; then
-            echo "::error::$TARGET_ENVIRONMENT: Lambda $name encontrada ou resposta invalida. Conclua email-destroy."
+            echo "::error::$TARGET_ENVIRONMENT: Lambda $name encontrada ou resposta invalida. Conclua serverless-destroy com component=email."
             exit 1
           fi
 
@@ -210,7 +210,7 @@ jobs:
             --query 'SecurityGroups[].{Id:GroupId,Egress:IpPermissionsEgress}' --output json)"
           if ! jq -e 'type == "array" and all(.[]; (.Id | type == "string" and startswith("sg-")) and (.Egress | type == "array" and length == 0))' \
             <<< "$groups" > /dev/null; then
-            echo "::error::$TARGET_ENVIRONMENT: regras de saida de $name remanescentes ou resposta invalida. Conclua email-destroy."
+            echo "::error::$TARGET_ENVIRONMENT: regras de saida de $name remanescentes ou resposta invalida. Conclua serverless-destroy com component=email."
             exit 1
           fi
           group_ids="$(jq -r '.[].Id' <<< "$groups")"
@@ -218,7 +218,7 @@ jobs:
             interfaces="$(aws ec2 describe-network-interfaces --filters "Name=group-id,Values=$group" \
               --query 'NetworkInterfaces[].NetworkInterfaceId' --output json)"
             if ! jq -e 'type == "array" and length == 0' <<< "$interfaces" > /dev/null; then
-              echo "::error::$TARGET_ENVIRONMENT: ENIs de email no SG $group pendentes ou resposta invalida. Aguarde a liberacao e repita email-destroy."
+              echo "::error::$TARGET_ENVIRONMENT: ENIs de email no SG $group pendentes ou resposta invalida. Aguarde a liberacao e repita serverless-destroy com component=email."
               exit 1
             fi
           done
