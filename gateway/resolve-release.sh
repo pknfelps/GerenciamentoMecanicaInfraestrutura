@@ -30,7 +30,7 @@ if ! metadata="$(aws ssm get-parameters --no-with-decryption --names \
      {apiCommit: $api.commit, apiDigest: $api.imageDigest, vpc: $api.vpc,
        authCommit: $auth, authInvocationArn: $meta["invocation-arn"], authorizerArn: $meta["authorizer-arn"]}
    ' <<< "$metadata" 2>/dev/null)"; then
-  echo '::error::Conclua api-deploy e auth-provision no ambiente antes de atualizar o Gateway.' >&2
+  echo '::error::Conclua api-deploy e serverless-deploy com component=auth ou all antes de atualizar o Gateway.' >&2
   exit 1
 fi
 

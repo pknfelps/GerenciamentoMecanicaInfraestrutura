@@ -22,7 +22,7 @@ locals {
       # Gateway utiliza workflows manuais exclusivos do repositorio de infraestrutura.
       repositories   = ["infra"]
       state_unit     = "gateway"
-      artifact_read  = ["contracts/api", "contracts/auth"]
+      artifact_read  = [for component in ["api", "auth", "atendimento", "catalogo-estoque", "os", "compositor", "pagamento"] : "contracts/${component}"]
       artifact_write = []
       metadata_write = ["gateway"]
     }

@@ -37,7 +37,7 @@ env:
   TF_VAR_api_commit: ${{ inputs.api_commit }}
   TF_VAR_auth_commit: ${{ inputs.auth_commit }}
   TF_VAR_api_contract_file: .inputs/api/openapi.json
-  TF_VAR_auth_contract_file: .inputs/auth/openapi.json
+  TF_VAR_auth_contract_file: .inputs/public/auth/openapi.json
   AWS_REGION: us-east-1
   AWS_PAGER: ''
   TF_IN_AUTOMATION: 'true'
@@ -103,22 +103,20 @@ jobs:
             echo "api_commit=$TF_VAR_api_commit"
             echo "auth_commit=$TF_VAR_auth_commit"
           } >> "$GITHUB_OUTPUT"
-      - name: Download and verify published contracts
+      - name: Download and verify the deployed API and AuthFunction contracts
         run: |
-          for component in api auth; do
-            if [ "$component" = api ]; then commit="$TF_VAR_api_commit"; else commit="$TF_VAR_auth_commit"; fi
-            mkdir -p ".inputs/$component"
-            for file in openapi.json openapi.json.sha256; do
-              aws s3api get-object --bucket mecanica-artifacts-121754142617-us-east-1 \
-                --expected-bucket-owner 121754142617 --key "contracts/$component/$commit/$file" \
-                ".inputs/$component/$file" > /dev/null
-            done
-            # API uses sha256sum format; auth uses the raw SHA-256.
-            read -r hash _ < ".inputs/$component/openapi.json.sha256"
-            [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
-            printf '%s  %s\n' "$hash" ".inputs/$component/openapi.json" | sha256sum --check --strict
-            printf -- '- %s contract: %s; SHA-256: %s\n' "$component" "$commit" "$hash" >> "$GITHUB_STEP_SUMMARY"
+          directory=.inputs/api
+          mkdir -p "$directory"
+          for file in openapi.json openapi.json.sha256; do
+            aws s3api get-object --bucket mecanica-artifacts-121754142617-us-east-1 \
+              --expected-bucket-owner 121754142617 --key "contracts/api/$TF_VAR_api_commit/$file" \
+              "$directory/$file" > /dev/null
           done
+          read -r hash _ < "$directory/openapi.json.sha256"
+          [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$hash" "$directory/openapi.json" | sha256sum --check --strict
+          printf -- '- API contract: %s; SHA-256: %s\n' "$TF_VAR_api_commit" "$hash" >> "$GITHUB_STEP_SUMMARY"
+          bash ./verify-public-contracts.sh .inputs/release.json .inputs/public | tee -a "$GITHUB_STEP_SUMMARY"
       - run: terraform init -backend-config="backends/$TARGET_ENVIRONMENT.hcl" -lockfile=readonly
       - run: terraform validate -no-color
       - run: terraform plan -var-file="environments/$TARGET_ENVIRONMENT.tfvars" -out=tfplan -no-color -lock-timeout=60s
@@ -189,6 +187,11 @@ jobs:
             exit 1
           }
       - run: terraform init -backend-config="backends/$TARGET_ENVIRONMENT.hcl" -lockfile=readonly
+      - name: Recheck the public contracts before applying
+        run: |
+          approved="$(mktemp -d "$RUNNER_TEMP/verified-contracts.XXXXXX")"
+          bash ./verify-public-contracts.sh .inputs/release.json "$approved" | tee -a "$GITHUB_STEP_SUMMARY"
+          diff --recursive .inputs/public "$approved"
       - name: Apply approved plan
         run: terraform apply -no-color -lock-timeout=60s tfplan
       - name: Show public endpoint
