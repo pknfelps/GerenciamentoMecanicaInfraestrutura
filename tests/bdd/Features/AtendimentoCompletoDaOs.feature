@@ -6,6 +6,7 @@ Funcionalidade: Atendimento completo de uma ordem de serviço
     Dado um cliente ativo com um veículo vinculado
     E um serviço de 1 hora a R$ 120,00 por hora
     E um material de R$ 30,00 por unidade com saldo disponível
+    E o simulador do Mercado Pago está disponível para a cobrança
 
     Quando o mecânico abre uma nova OS para o cliente e o veículo
     E inclui o serviço e 2 unidades do material durante o diagnóstico

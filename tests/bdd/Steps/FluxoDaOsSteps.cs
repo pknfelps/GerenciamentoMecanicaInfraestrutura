@@ -4,7 +4,7 @@ using Reqnroll;
 namespace Mecanica.Bdd;
 
 [Binding]
-public sealed class AtendimentoCompletoDaOsSteps(OrderScenario scenario) : IDisposable
+public sealed class FluxoDaOsSteps(OrderScenario scenario) : IDisposable
 {
     private const decimal Total = 180m;
     private const string Currency = "BRL";
@@ -24,10 +24,6 @@ public sealed class AtendimentoCompletoDaOsSteps(OrderScenario scenario) : IDisp
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BDD_GATEWAY_URL")))
             Assert.Ignore("Configure BDD_GATEWAY_URL para executar o cenário integrado.");
         settings = BddSettings.FromEnvironment();
-        var providerToken = RequiredEnvironment("BDD_MERCADO_PAGO_TOKEN");
-        webhookSecret = RequiredEnvironment("BDD_MERCADO_PAGO_WEBHOOK_SECRET");
-        var listenUrl = RequiredEnvironment("BDD_MERCADO_PAGO_LISTEN_URL");
-        simulator = new MercadoPagoStub(providerToken, listenUrl);
         scenario.Start(settings, new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }));
 
         var customer = await scenario.Gateway.ReadCustomerAsync();
@@ -64,6 +60,15 @@ public sealed class AtendimentoCompletoDaOsSteps(OrderScenario scenario) : IDisp
             Assert.That(material.GetProperty("price").GetDecimal(), Is.EqualTo(30m));
             Assert.That(initialAmount, Is.GreaterThanOrEqualTo(MaterialQuantity));
         });
+    }
+
+    [Given("o simulador do Mercado Pago está disponível para a cobrança")]
+    public void PrepararSimulador()
+    {
+        var providerToken = RequiredEnvironment("BDD_MERCADO_PAGO_TOKEN");
+        webhookSecret = RequiredEnvironment("BDD_MERCADO_PAGO_WEBHOOK_SECRET");
+        var listenUrl = RequiredEnvironment("BDD_MERCADO_PAGO_LISTEN_URL");
+        simulator = new MercadoPagoStub(providerToken, listenUrl);
     }
 
     [When("inclui o serviço e 2 unidades do material durante o diagnóstico")]
@@ -120,21 +125,9 @@ public sealed class AtendimentoCompletoDaOsSteps(OrderScenario scenario) : IDisp
     {
         var id = scenario.OrderId;
         var reservation = await wait.UntilAsync(id, "reserva COMPLETED",
-            async token => (await scenario.Gateway.ReadDetailsAsync(id, token)).GetProperty("reservation"),
+            token => ConsultarReservaAsync(token),
             result => Status(result) == "COMPLETED", result => Status(result) ?? "reserva indisponível");
-        var materials = reservation.GetProperty("materials").EnumerateArray().ToArray();
-        var stock = await scenario.Gateway.ReadMaterialAsync();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(materials, Has.Length.EqualTo(1));
-            Assert.That(materials.Select(item => item.GetProperty("material_id").GetGuid()),
-                Is.EquivalentTo(new[] { settings.Seed.MaterialId }));
-            Assert.That(materials.Select(item => item.GetProperty("quantity").GetInt32()),
-                Is.EquivalentTo(new[] { MaterialQuantity }));
-            Assert.That(stock.GetProperty("amount").GetInt32(), Is.EqualTo(initialAmount - MaterialQuantity));
-            Assert.That(stock.GetProperty("reservedAmount").GetInt32(), Is.EqualTo(initialReserved));
-        });
+        await ConferirReservaESaldoAsync(reservation, initialAmount - MaterialQuantity, initialReserved);
         TestContext.Out.WriteLine($"order_id={id:D} | reserva=COMPLETED | consumidas={MaterialQuantity}");
     }
 
@@ -180,7 +173,76 @@ public sealed class AtendimentoCompletoDaOsSteps(OrderScenario scenario) : IDisp
     [When("o mecânico registra a entrega do veículo")]
     public Task RegistrarEntregaAsync() => scenario.Gateway.DeliverAsync(scenario.OrderId);
 
+    [Then("a reserva da OS tem as 2 unidades bloqueadas")]
+    public async Task ConferirBloqueioAsync()
+    {
+        var reservation = await ConsultarReservaAsync();
+        Assert.That(Status(reservation), Is.EqualTo("LOCKED"), $"order_id={scenario.OrderId:D}");
+        await ConferirReservaESaldoAsync(reservation, initialAmount - MaterialQuantity, initialReserved + MaterialQuantity);
+        TestContext.Out.WriteLine($"order_id={scenario.OrderId:D} | reserva=LOCKED | reservadas={MaterialQuantity}");
+    }
+
+    [When("o cliente recusa a versão apresentada do orçamento")]
+    public Task RecusarAsync() => scenario.Gateway.DecideQuoteAsync(scenario.OrderId, quoteVersion, approved: false);
+
+    [Then("a OS fica em {string} após a liberação da reserva e das 2 unidades")]
+    public async Task ConferirEncerramentoAsync(string expectedStatus)
+    {
+        var id = scenario.OrderId;
+        var observed = await wait.UntilAsync(id, $"reserva RELEASED e OS {expectedStatus}",
+            async token =>
+            {
+                // Read the reservation after the OS to avoid comparing against an older reservation state.
+                var orderStatus = await scenario.Gateway.ReadStatusAsync(id, GatewayProfile.Customer, token);
+                var reservation = await ConsultarReservaAsync(token);
+                var reservationStatus = Status(reservation);
+                if (orderStatus == expectedStatus && reservationStatus is not null)
+                    Assert.That(reservationStatus, Is.EqualTo("RELEASED"), $"order_id={id:D} | A OS foi encerrada antes da liberação.");
+                return (OrderStatus: orderStatus, Reservation: reservation, ReservationStatus: reservationStatus);
+            },
+            result => result.OrderStatus == expectedStatus && result.ReservationStatus == "RELEASED",
+            result => $"OS={result.OrderStatus}, reserva={result.ReservationStatus ?? "indisponível"}");
+
+        await ConferirReservaESaldoAsync(observed.Reservation, initialAmount, initialReserved);
+        TestContext.Out.WriteLine($"order_id={id:D} | status={observed.OrderStatus} | reserva=RELEASED | liberadas={MaterialQuantity}");
+    }
+
+    [Then("o orçamento recusado permanece sem cobrança")]
+    public async Task ConferirAusenciaDeCobrancaAsync()
+    {
+        var id = scenario.OrderId;
+        var financial = await scenario.Gateway.ReadPaymentDetailsAsync(id);
+        var quote = financial.GetProperty("quote");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Status(quote), Is.EqualTo("REJECTED"));
+            Assert.That(quote.GetProperty("version").GetInt32(), Is.EqualTo(quoteVersion));
+            Assert.That(financial.GetProperty("charge").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        });
+        TestContext.Out.WriteLine($"order_id={id:D} | orçamento v{quoteVersion}=REJECTED | charge=null");
+    }
+
     public void Dispose() => simulator?.Dispose();
+
+    private async Task<JsonElement> ConsultarReservaAsync(CancellationToken token = default) =>
+        (await scenario.Gateway.ReadDetailsAsync(scenario.OrderId, token)).GetProperty("reservation");
+
+    private async Task ConferirReservaESaldoAsync(JsonElement reservation, int expectedAvailable, int expectedReserved)
+    {
+        var materials = reservation.GetProperty("materials").EnumerateArray().ToArray();
+        var stock = await scenario.Gateway.ReadMaterialAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(materials, Has.Length.EqualTo(1));
+            Assert.That(materials.Select(item => item.GetProperty("material_id").GetGuid()),
+                Is.EquivalentTo(new[] { settings.Seed.MaterialId }));
+            Assert.That(materials.Select(item => item.GetProperty("quantity").GetInt32()),
+                Is.EquivalentTo(new[] { MaterialQuantity }));
+            Assert.That(stock.GetProperty("amount").GetInt32(), Is.EqualTo(expectedAvailable));
+            Assert.That(stock.GetProperty("reservedAmount").GetInt32(), Is.EqualTo(expectedReserved));
+        });
+    }
 
     private static string? Status(JsonElement element) =>
         element.ValueKind == JsonValueKind.Object ? element.GetProperty("status").GetString() : null;
