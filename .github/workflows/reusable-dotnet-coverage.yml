@@ -18,6 +18,10 @@ on:
       sonar_organization:
         type: string
         default: ""
+      sonar_test_project:
+        description: Optional test project collected with coverage.sonar.config.xml for SonarQube Cloud
+        type: string
+        default: ""
       require_sonar:
         type: boolean
         default: false
@@ -81,6 +85,15 @@ jobs:
           "$DOTNET_COVERAGE" collect --settings coverage.config.xml --output "$REPORT_DIR/tests.coverage" \
             --output-format coverage -- dotnet test "$SOLUTION" -c Release --no-build --no-restore \
             --logger trx --results-directory "$REPORT_DIR/test-results"
+      - name: Collect supplemental coverage for SonarQube Cloud
+        if: inputs.sonar_test_project != '' && steps.collect.outcome == 'success'
+        env:
+          SONAR_TEST_PROJECT: ${{ inputs.sonar_test_project }}
+        run: |
+          project="$(realpath -e -- "$SONAR_TEST_PROJECT")"
+          "$DOTNET_COVERAGE" collect --settings coverage.sonar.config.xml --output "$REPORT_DIR/sonar-extra.coverage" \
+            --output-format coverage -- dotnet test "$project" -c Release --no-build --no-restore
+          test -s "$REPORT_DIR/sonar-extra.coverage"
       - name: Stop local SQS
         if: ${{ !cancelled() && steps.saga.outcome == 'success' }}
         working-directory: .ci-infrastructure
@@ -90,6 +103,10 @@ jobs:
         run: |
           "$DOTNET_COVERAGE" merge "$REPORT_DIR/tests.coverage" --output "$REPORT_DIR/cobertura.xml" --output-format cobertura
           "$DOTNET_COVERAGE" merge "$REPORT_DIR/tests.coverage" --output "$REPORT_DIR/visual-studio.xml" --output-format xml
+          if [[ -s "$REPORT_DIR/sonar-extra.coverage" ]]; then
+            "$DOTNET_COVERAGE" merge "$REPORT_DIR/tests.coverage" "$REPORT_DIR/sonar-extra.coverage" \
+              --output "$REPORT_DIR/sonar-visual-studio.xml" --output-format xml
+          fi
       - name: Enforce 80% line coverage and write the summary
         if: ${{ !cancelled() && steps.service.outcome == 'success' && steps.infrastructure.outcome == 'success' }}
         env:
@@ -109,6 +126,7 @@ jobs:
           path: |
             ${{ runner.temp }}/service-coverage/cobertura.xml
             ${{ runner.temp }}/service-coverage/visual-studio.xml
+            ${{ runner.temp }}/service-coverage/sonar-visual-studio.xml
             ${{ runner.temp }}/service-coverage/summary.md
             ${{ runner.temp }}/service-coverage/test-results/*.trx
 
@@ -122,6 +140,7 @@ jobs:
       SOLUTION: ${{ inputs.solution }}
       SONAR_PROJECT_KEY: ${{ inputs.sonar_project_key }}
       SONAR_ORGANIZATION: ${{ inputs.sonar_organization }}
+      SONAR_TEST_PROJECT: ${{ inputs.sonar_test_project }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -148,9 +167,14 @@ jobs:
             echo "::error::Set SONAR_PROJECT_KEY, SONAR_ORGANIZATION and SONAR_TOKEN for this service."
             exit 1
           }
+          report=artifacts/coverage/visual-studio.xml
+          if [[ -n "$SONAR_TEST_PROJECT" ]]; then
+            report=artifacts/coverage/sonar-visual-studio.xml
+          fi
+          test -s "$report"
           "$SONAR_SCANNER" begin "/k:$SONAR_PROJECT_KEY" "/o:$SONAR_ORGANIZATION" \
             "/d:sonar.token=$SONAR_TOKEN" /d:sonar.host.url=https://sonarcloud.io \
-            /d:sonar.cs.vscoveragexml.reportsPaths=artifacts/coverage/visual-studio.xml \
+            "/d:sonar.cs.vscoveragexml.reportsPaths=$report" \
             /d:sonar.qualitygate.wait=true
       - name: Build for analysis
         run: dotnet build "$SOLUTION" -c Release --no-restore --no-incremental

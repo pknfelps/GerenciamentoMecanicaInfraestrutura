@@ -27,14 +27,17 @@ jobs:
           terraform -chdir=terraform fmt -check -recursive
           terraform -chdir=terraform init -backend=false -lockfile=readonly
           terraform -chdir=terraform validate -no-color
+          terraform -chdir=terraform test -no-color
           terraform -chdir=bootstrap fmt -check -recursive
           terraform -chdir=bootstrap init -backend=false -lockfile=readonly
           terraform -chdir=bootstrap validate -no-color
+          terraform -chdir=bootstrap test -no-color
           terraform -chdir=gateway fmt -check -recursive
           terraform -chdir=gateway init -backend=false -lockfile=readonly
           terraform -chdir=gateway validate -no-color
           terraform -chdir=gateway test -no-color
           kubectl kustomize kubernetes
+          kubectl kustomize kubernetes/workload-namespaces
           kubectl kustomize kubernetes/saga-recovery
           kubectl kustomize kubernetes/observability/hom
           kubectl kustomize kubernetes/observability/prd

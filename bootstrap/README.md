@@ -38,4 +38,24 @@ A aplicação usa exclusivamente bootstrap.tfplan após revisão/aprovação. Um
 
 Base, banco, API, auth, email e Gateway recebem permissões próprias. Alterações em IAM necessárias a um novo consumidor devem ser aplicadas antes de seus workflows. As roles runtime continuam disponíveis para a limpeza de ENIs após remover funções.
 
+## Deploy dos workloads da Fase 4
+
+O bootstrap mantém cinco repositórios ECR imutáveis em `mecanica/<componente>`. Hom e Prd compartilham os repositórios e usam roles diferentes para publicar e implantar. O Kubernetes usa o digest publicado.
+
+| Componente | Repositório GitHub | Variável da role no Environment |
+|---|---|---|
+| `atendimento` | `GerenciamentoMecanicaAtendimento` | `AWS_ROLE_ARN` |
+| `os` | `GerenciamentoMecanicaOS` | `AWS_ROLE_ARN` |
+| `catalogo-estoque` | `GerenciamentoMecanicaCatalogoEstoque` | `AWS_ROLE_ARN` |
+| `pagamento` | `GerenciamentoMecanicaPagamento` | `AWS_ROLE_ARN` |
+| `compositor` | `GerenciamentoMecanicaOS` | `COMPOSITOR_AWS_ROLE_ARN` |
+
+Após aplicar o plano aprovado, `terraform output -json workload_deployments` fornece a URI e o nome ECR, os buckets persistentes e as variáveis dos Environments `hom` e `prd`. A role usa a branch `develop` em Hom e `main` em Prd. O OIDC verifica os IDs do proprietário e do repositório e exige o workflow reutilizável `reusable-service-deploy.yml` de Infraestrutura.
+
+Os chamadores no repositório de OS usam `name: Deploy OS` e `name: Deploy Compositor`. O Compositor informa `aws_role_variable: COMPOSITOR_AWS_ROLE_ARN` ao workflow reutilizável. As roles publicam somente no próprio ECR e no prefixo de OpenAPI do componente, com escrita condicional. Cada role descreve somente o cluster do seu ambiente. O acesso ao namespace é associado na base EKS.
+
+A policy de bootstrap da role da base permite administrar as entradas EKS dessas roles no cluster do mesmo ambiente. Ela restringe a associação à `AmazonEKSEditPolicy` no namespace correspondente a cada componente.
+
+O estado em `shared/bootstrap/terraform.tfstate` mantém os buckets, o OIDC, os repositórios ECR e as roles de deploy. Os planos de descarte usam os estados de Hom ou Prd. `terraform output -json shared_resources` e `terraform output -json backend_configs` expõem as referências usadas pelos consumidores.
+
 [Arquitetura e propriedade dos recursos](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/CONTRATOS_ENTRE_REPOSITORIOS.md) · [Infraestrutura](../README.md) · [Dashboards New Relic](../observability/newrelic/README.md).
