@@ -21,6 +21,10 @@ on:
       sonar_organization:
         required: true
         type: string
+      sonar_test_project:
+        description: Optional test project collected with coverage.sonar.config.xml for SonarQube Cloud
+        type: string
+        default: ""
       kubernetes_overlays:
         description: One Kustomize directory per line, relative to the service checkout
         required: true
@@ -58,6 +62,7 @@ jobs:
       saga_sqs: ${{ inputs.saga_sqs }}
       sonar_project_key: ${{ inputs.sonar_project_key }}
       sonar_organization: ${{ inputs.sonar_organization }}
+      sonar_test_project: ${{ inputs.sonar_test_project }}
       require_sonar: true
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
