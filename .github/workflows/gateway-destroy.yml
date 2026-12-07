@@ -11,13 +11,15 @@ on:
         type: choice
         options: [hom, prd]
       api_commit:
-        description: 'SHA completo do contrato da API implantada'
-        required: true
+        description: 'No monolito, SHA completo do contrato da API implantada'
         type: string
       auth_commit:
-        description: 'SHA completo do contrato da autenticacao implantada'
-        required: true
+        description: 'No monolito, SHA completo do contrato da AuthFunction implantada'
         type: string
+      phase4:
+        description: 'Usar os contratos da Fase 4 registrados no Gateway do ambiente'
+        type: boolean
+        default: false
 
 permissions: {}
 concurrency:
@@ -29,6 +31,7 @@ defaults:
     working-directory: gateway
 env:
   TARGET_ENVIRONMENT: ${{ inputs.environment }}
+  GATEWAY_PHASE4: ${{ inputs.phase4 }}
   TF_VAR_api_commit: ${{ inputs.api_commit }}
   TF_VAR_auth_commit: ${{ inputs.auth_commit }}
   TF_VAR_api_contract_file: .inputs/api/openapi.json
@@ -62,8 +65,13 @@ jobs:
             hom:refs/heads/develop|prd:refs/heads/main) ;;
             *) echo '::error::Use develop/hom ou main/prd'; exit 1 ;;
           esac
-          [[ "$TF_VAR_api_commit" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$TF_VAR_auth_commit" =~ ^[0-9a-f]{40}$ ]]
+          if [ "$GATEWAY_PHASE4" = true ]; then
+            test -z "$TF_VAR_api_commit"
+            test -z "$TF_VAR_auth_commit"
+          else
+            [[ "$TF_VAR_api_commit" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$TF_VAR_auth_commit" =~ ^[0-9a-f]{40}$ ]]
+          fi
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_version: 1.15.9
@@ -76,6 +84,23 @@ jobs:
           role-session-name: gateway-plan-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Download and verify published contracts
         run: |
+          if [ "$GATEWAY_PHASE4" = true ]; then
+            mkdir -p .inputs
+            keys="$(aws ssm get-parameter --no-with-decryption \
+              --name "/mecanica/$TARGET_ENVIRONMENT/gateway/v2/public-openapi-keys" --query Parameter.Value --output text)"
+            revisions="$(jq -cer '
+              with_entries(.value = (.value | capture("^contracts/[^/]+/(?<sha>[0-9a-f]{40})/openapi\\.json$").sha))' <<< "$keys")"
+            auth_commit="$(jq -er '.auth' <<< "$revisions")"
+            jq -cn --arg auth "$auth_commit" --argjson revisions "$revisions" \
+              '{authCommit: $auth, serviceRevisions: $revisions}' > .inputs/release.json
+            bash ./verify-public-contracts.sh .inputs/release.json .inputs/public | tee -a "$GITHUB_STEP_SUMMARY"
+            {
+              echo "TF_VAR_auth_commit=$auth_commit"
+              echo "TF_VAR_auth_contract_file=.inputs/public/auth/openapi.json"
+              echo "TF_VAR_component_revisions=$revisions"
+            } >> "$GITHUB_ENV"
+            exit 0
+          fi
           for component in api auth; do
             if [ "$component" = api ]; then commit="$TF_VAR_api_commit"; else commit="$TF_VAR_auth_commit"; fi
             mkdir -p ".inputs/$component"

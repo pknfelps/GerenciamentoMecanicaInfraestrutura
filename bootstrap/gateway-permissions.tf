@@ -9,7 +9,7 @@ locals {
     auth = ["function-name", "function-version", "invocation-arn", "openapi-key", "auth-contracts-version", "api-sync-version", "authorizer-arn"]
     gateway = [
       "rest-api-id", "vpc-link-id", "stage-name", "endpoint",
-      "api-openapi-key", "auth-openapi-key", "auth-invocation-arn"
+      "api-openapi-key", "public-openapi-keys", "auth-openapi-key", "auth-invocation-arn"
     ]
   }
   gateway_policies = { for environment in local.environments : environment => {

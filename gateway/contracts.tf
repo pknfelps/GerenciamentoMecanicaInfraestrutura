@@ -1,9 +1,18 @@
 locals {
-  api_contract    = jsondecode(file(var.api_contract_file))
-  auth_contract   = jsondecode(file(var.auth_contract_file))
-  bearer_security = jsonencode([{ Bearer = [] }])
-  http_methods    = toset(["get", "post", "put", "patch", "delete", "head", "options"])
-  private_paths   = toset(["/health/live", "/health/startup", "/health/ready"])
+  phase4    = length(var.component_revisions) > 0
+  route_map = jsondecode(file("${path.module}/../config/public-routes.json"))
+  listener_ports = {
+    for component, entry in local.route_map : component => entry.listenerPort if component != "auth"
+  }
+  api_contract_files = local.phase4 ? {
+    for component in keys(local.listener_ports) : component => "${var.component_contracts_directory}/${component}/openapi.json"
+  } : { api = var.api_contract_file }
+  api_contracts        = { for component, source in local.api_contract_files : component => jsondecode(file(source)) }
+  api_contract_digests = { for component, source in local.api_contract_files : component => filesha256(source) }
+  auth_contract        = jsondecode(file(var.auth_contract_file))
+  bearer_security      = jsonencode([{ Bearer = [] }])
+  http_methods         = toset(["get", "post", "put", "patch", "delete", "head", "options"])
+  private_paths        = toset(["/health/live", "/health/startup", "/health/ready"])
 
   gateway_identity_headers = {
     "integration.request.header.X-Mecanica-User-Id"   = "context.authorizer.userId"
@@ -27,31 +36,34 @@ locals {
   # REST API allows only one variable child per parent. Share the gateway path
   # across methods and keep each backend's original parameter name in the mapping.
   api_gateway_paths = {
-    for path in keys(local.api_contract.paths) : path => join("/", [
+    for path in toset(flatten([for contract in local.api_contracts : keys(contract.paths)])) : path => join("/", [
       for index, segment in split("/", path) :
       can(regex("^\\{[^{}]+\\}$", segment)) ? "{path${index}}" : segment
     ])
   }
 
   api_operations = flatten([
-    for path, item in local.api_contract.paths : [
-      for method, operation in item : {
-        key          = "${upper(method)} ${local.api_gateway_paths[path]}"
-        path         = local.api_gateway_paths[path]
-        backend_path = path
-        method       = method
-        operation    = operation
-        security     = jsonencode(try(operation.security, local.api_contract.security, null))
-        # Path declarations are sufficient for proxy routing; query/header/body pass through.
-        parameters = [for index, segment in split("/", path) : {
-          name         = "path${index}"
-          backend_name = substr(segment, 1, length(segment) - 2)
-          in           = "path"
-          required     = true
-          schema       = { type = "string" }
-        } if can(regex("^\\{[^{}]+\\}$", segment))]
-      } if contains(local.http_methods, method)
-    ] if !contains(local.private_paths, path)
+    for component, contract in local.api_contracts : [
+      for path, item in contract.paths : [
+        for method, operation in item : {
+          key          = "${upper(method)} ${local.api_gateway_paths[path]}"
+          path         = local.api_gateway_paths[path]
+          backend_path = path
+          method       = method
+          operation    = operation
+          component    = component
+          security     = jsonencode(try(operation.security, contract.security, local.phase4 ? [] : null))
+          # Path declarations are sufficient for proxy routing; query/header/body pass through.
+          parameters = [for index, segment in split("/", path) : {
+            name         = "path${index}"
+            backend_name = substr(segment, 1, length(segment) - 2)
+            in           = "path"
+            required     = true
+            schema       = { type = "string" }
+          } if can(regex("^\\{[^{}]+\\}$", segment))]
+        } if contains(local.http_methods, method) || (local.phase4 && method == "trace")
+      ] if local.phase4 || !contains(local.private_paths, path)
+    ]
   ])
   auth_operations = flatten([
     for path, item in local.auth_contract.paths : [
@@ -79,9 +91,11 @@ locals {
           description = try(response.description, "Resposta do backend")
         } }
         "x-amazon-apigateway-integration" = {
-          type                = "http_proxy"
-          httpMethod          = upper(route.method)
-          uri                 = "${local.base["api-integration-uri"]}${route.backend_path}"
+          type       = "http_proxy"
+          httpMethod = upper(route.method)
+          uri = local.phase4 ? (
+            "http://${data.aws_lb.api.dns_name}:${local.listener_ports[route.component]}${route.backend_path}"
+          ) : "${local.base["api-integration-uri"]}${route.backend_path}"
           connectionType      = "VPC_LINK"
           connectionId        = "$${stageVariables.vpcLinkId}"
           integrationTarget   = local.base["nlb-arn"]
