@@ -11,6 +11,8 @@ Cada serviço receptor chama o TokenReview do Kubernetes em `https://kubernetes.
 
 O Compositor usa `compositor/compositor`. Cada Deployment que faz chamadas monta um token projetado por destino. Por exemplo, OS usa a projeção abaixo para Catálogo e Estoque. Use `serviceAccountName: os` no Pod e monte o volume somente para leitura no contêiner.
 
+A associação EKS Pod Identity de `compositor/compositor` permite ao runtime ler o Secret JWT do ambiente. As quatro consultas de negócio usam os tokens Kubernetes projetados para os respectivos destinatários.
+
 ```yaml
 volumes:
   - name: catalogo-estoque-token

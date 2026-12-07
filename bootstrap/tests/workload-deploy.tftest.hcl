@@ -127,3 +127,19 @@ run "base_workload_eks_access" {
     error_message = "A role da base deve associar apenas a policy de edição e somente no namespace correspondente a cada workload."
   }
 }
+
+run "base_can_manage_compositor_identity" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for environment, policy in local.base_jwt_policies :
+      alltrue([
+        for sid in ["ManagePodIdentityRuntimeRoles", "PassPodIdentityRuntimeRoles"] :
+        contains(one([for statement in policy.Statement : statement.Resource if statement.Sid == sid]),
+        "arn:aws:iam::121754142617:role/mecanica-${environment}-compositor-runtime")
+      ])
+    ])
+    error_message = "O bootstrap deve autorizar a pipeline base a gerenciar a role do Compositor em cada ambiente."
+  }
+}

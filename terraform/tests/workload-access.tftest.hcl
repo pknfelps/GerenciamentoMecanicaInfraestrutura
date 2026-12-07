@@ -20,6 +20,14 @@ mock_provider "aws" {
   mock_resource "aws_eks_node_group" {
     defaults = { resources = [{ autoscaling_groups = [{ name = "mecanica-hom-eks-nodes" }] }] }
   }
+
+  mock_resource "aws_eks_cluster" {
+    defaults = { arn = "arn:aws:eks:us-east-1:123456789012:cluster/mecanica-hom-eks" }
+  }
+
+  mock_resource "aws_secretsmanager_secret" {
+    defaults = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:/mecanica/hom/base/jwt-abcdef" }
+  }
 }
 
 variables {
@@ -51,5 +59,24 @@ run "workload_namespace_access" {
       entry.type == "STANDARD"
     ])
     error_message = "As cinco entradas EKS das roles de deploy devem usar o tipo STANDARD."
+  }
+
+  assert {
+    condition = (
+      aws_eks_pod_identity_association.compositor.namespace == "compositor"
+      && aws_eks_pod_identity_association.compositor.service_account == "compositor"
+      && aws_iam_role.compositor_runtime.name == "mecanica-hom-compositor-runtime"
+      && jsondecode(aws_iam_role.compositor_runtime.assume_role_policy).Statement[0].Condition.StringEquals == {
+        "aws:RequestTag/eks-cluster-arn"            = aws_eks_cluster.main.arn
+        "aws:RequestTag/kubernetes-namespace"       = "compositor"
+        "aws:RequestTag/kubernetes-service-account" = "compositor"
+      }
+      && jsondecode(aws_iam_role_policy.compositor_jwt.policy).Statement == [{
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = aws_secretsmanager_secret.jwt.arn
+      }]
+    )
+    error_message = "A identidade de runtime do Compositor deve usar somente o Secret JWT do ambiente."
   }
 }
