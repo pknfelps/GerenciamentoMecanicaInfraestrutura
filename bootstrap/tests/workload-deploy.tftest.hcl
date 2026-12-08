@@ -62,9 +62,12 @@ run "workload_repositories_and_roles" {
     condition = alltrue([
       for key, policy in aws_iam_role_policy.workload_deploy :
       { for statement in jsondecode(policy.policy).Statement : statement.Sid => statement.Resource } == {
-        EcrAuthentication = "*"
-        PublishOwnImage   = "arn:aws:ecr:us-east-1:121754142617:repository/mecanica/${local.workload_deployments[key].component}"
-        ReadDeployCluster = "arn:aws:eks:us-east-1:121754142617:cluster/mecanica-${local.workload_deployments[key].environment}-eks"
+        ReadEnvironmentLock    = ["arn:aws:s3:::mecanica-artifacts-121754142617-us-east-1/locks/${local.workload_deployments[key].environment}.json"]
+        AcquireEnvironmentLock = ["arn:aws:s3:::mecanica-artifacts-121754142617-us-east-1/locks/${local.workload_deployments[key].environment}.json"]
+        ReleaseEnvironmentLock = ["arn:aws:s3:::mecanica-artifacts-121754142617-us-east-1/locks/${local.workload_deployments[key].environment}.json"]
+        EcrAuthentication      = "*"
+        PublishOwnImage        = "arn:aws:ecr:us-east-1:121754142617:repository/mecanica/${local.workload_deployments[key].component}"
+        ReadDeployCluster      = "arn:aws:eks:us-east-1:121754142617:cluster/mecanica-${local.workload_deployments[key].environment}-eks"
         ReadOwnOpenApi = [
           "arn:aws:s3:::mecanica-artifacts-121754142617-us-east-1/contracts/${local.workload_deployments[key].component}/*/openapi.json",
           "arn:aws:s3:::mecanica-artifacts-121754142617-us-east-1/contracts/${local.workload_deployments[key].component}/*/openapi.json.sha256",
@@ -141,5 +144,51 @@ run "base_can_manage_compositor_identity" {
       ])
     ])
     error_message = "O bootstrap deve autorizar a pipeline base a gerenciar a role do Compositor em cada ambiente."
+  }
+}
+
+run "environment_lock_permissions" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for key, policy in aws_iam_role_policy.pipeline : (
+        length([
+          for statement in jsondecode(policy.policy).Statement : statement.Sid
+          if contains(["ReadEnvironmentLock", "AcquireEnvironmentLock", "ReleaseEnvironmentLock"], statement.Sid)
+        ]) == (local.roles[key].component == "base" ? 3 : 0)
+        && alltrue([
+          for statement in jsondecode(policy.policy).Statement : statement.Resource == [
+            "arn:aws:s3:::mecanica-artifacts-121754142617-us-east-1/locks/${local.roles[key].environment}.json"
+          ] if contains(["ReadEnvironmentLock", "AcquireEnvironmentLock", "ReleaseEnvironmentLock"], statement.Sid)
+        ])
+      )
+    ])
+    error_message = "O papel do coordenador acessa somente a trava do seu ambiente."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in aws_iam_role_policy.workload_deploy :
+      one([for statement in jsondecode(policy.policy).Statement : statement if statement.Sid == "ReadEnvironmentLock"]).Action == ["s3:GetObject"]
+      && one([for statement in jsondecode(policy.policy).Statement : statement if statement.Sid == "AcquireEnvironmentLock"]).Condition.StringEquals["s3:if-none-match"] == "*"
+      && one([for statement in jsondecode(policy.policy).Statement : statement if statement.Sid == "ReleaseEnvironmentLock"]).Condition.Null["s3:if-match"] == "false"
+      && one([for statement in jsondecode(policy.policy).Statement : statement if statement.Sid == "ReleaseEnvironmentLock"]).Condition.StringNotEquals["s3:if-match"] == "*"
+    ])
+    error_message = "A aquisição exige If-None-Match e a liberação exige um ETag específico."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in jsondecode(aws_s3_bucket_policy.shared["artifacts"].policy).Statement :
+      statement.Effect == "Deny" && toset(statement.Resource) == toset([
+        "arn:aws:s3:::mecanica-artifacts-121754142617-us-east-1/locks/hom.json",
+        "arn:aws:s3:::mecanica-artifacts-121754142617-us-east-1/locks/prd.json"
+      ]) if contains(["RequireEnvironmentLockETag", "RejectWildcardEnvironmentLockETag", "ProtectEnvironmentLockVersions"], statement.Sid)
+      ]) && length([
+      for statement in jsondecode(aws_s3_bucket_policy.shared["artifacts"].policy).Statement : statement
+      if contains(["RequireEnvironmentLockETag", "RejectWildcardEnvironmentLockETag", "ProtectEnvironmentLockVersions"], statement.Sid)
+    ]) == 3
+    error_message = "O bucket deve restringir os deletes das duas chaves de trava."
   }
 }

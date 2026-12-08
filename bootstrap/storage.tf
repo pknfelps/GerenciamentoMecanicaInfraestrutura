@@ -67,7 +67,7 @@ resource "aws_s3_bucket_policy" "shared" {
         Null = { "s3:if-none-match" = "true" }
         Bool = { "s3:ObjectCreationOperation" = "true" }
       }
-    }] : [])
+    }] : [], [for statement in local.environment_lock_delete_guards : statement if each.key == "artifacts"])
   })
   depends_on = [aws_s3_bucket_public_access_block.shared]
 }

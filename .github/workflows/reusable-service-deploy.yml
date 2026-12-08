@@ -54,6 +54,10 @@ on:
         description: Published digest to reapply using the original CI run and attempt
         type: string
         default: ""
+      environment_lock:
+        description: JSON receipt of the environment lock held by the coordinating operation
+        type: string
+        default: ""
     outputs:
       image_digest:
         value: ${{ jobs.deploy.outputs.digest }}
@@ -265,6 +269,27 @@ jobs:
           allowed-account-ids: '121754142617'
           role-session-name: service-deploy-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Acquire or verify the shared environment lock
+        id: environment_lock
+        env:
+          INHERITED_LOCK: ${{ inputs.environment_lock }}
+        run: |
+          lock="$RUNNER_TEMP/deploy-infrastructure/operations/environment_lock.py"
+          if [[ -n "$INHERITED_LOCK" ]]; then
+            active="$(python3 "$lock" --environment "$DEPLOY_ENVIRONMENT" verify \
+              --receipt "$INHERITED_LOCK" --require-revision "$OPENAPI_COMPONENT" "$REVISION")"
+          else
+            run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+            revisions="$(jq -cn --arg component "$OPENAPI_COMPONENT" --arg sha "$REVISION" '{($component): $sha}')"
+            active="$(python3 "$lock" --environment "$DEPLOY_ENVIRONMENT" acquire \
+              --operation deploy --run-url "$run_url" --revisions "$revisions")"
+            printf 'owned_receipt=%s\n' "$active" >> "$GITHUB_OUTPUT"
+          fi
+          operation="$(jq -er '.operation_id' <<< "$active")"
+          owner_run="$(jq -er '.run_url' <<< "$active")"
+          printf 'operation_id=%s\n' "$operation" >> "$GITHUB_OUTPUT"
+          printf -- '- Operation `%s` [owner run](%s)\n' "$operation" "$owner_run" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish or verify the immutable OpenAPI for the approved revision
         env:
           MAP_REVISION: ${{ job.workflow_sha }}
@@ -381,6 +406,7 @@ jobs:
           IMAGE_URI: ${{ steps.image.outputs.uri }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
           REUSED_DIGEST: ${{ steps.ecr.outputs.existing_digest }}
+          ENVIRONMENT_OPERATION: ${{ steps.environment_lock.outputs.operation_id }}
         run: |
           kubectl --namespace "$NAMESPACE" rollout status "deployment/$DEPLOYMENT" --timeout=600s
           result="$(python3 "$RUNNER_TEMP/deploy-infrastructure/operations/service_deploy.py" verify)"
@@ -390,11 +416,11 @@ jobs:
           jq --arg repository "$GITHUB_REPOSITORY" --arg commit "$REVISION" --arg environment "$DEPLOY_ENVIRONMENT" \
             --arg deployment "$NAMESPACE/$DEPLOYMENT" --arg image "$IMAGE_URI" --arg imageDigest "$IMAGE_DIGEST" \
             --arg ci "$CI_URL" --arg report "$COVERAGE_URL" --argjson coverage "${COVERAGE:-null}" --argjson tests "${PASSED_TESTS:-null}" \
-            --arg run "$run_url" --arg reused "$REUSED_DIGEST" \
+            --arg run "$run_url" --arg reused "$REUSED_DIGEST" --arg operation "$ENVIRONMENT_OPERATION" \
             '. + {repository: $repository, commit: $commit, environment: $environment, deployment: $deployment,
               image: $image, imageDigest: $imageDigest, reusedImage: ($reused != ""),
               ci: {run: $ci, coverageReport: (if $report == "" then null else $report end), lineCoverage: $coverage, testsPassed: $tests, qualityGate: "passed"},
-              workflowRun: $run, rollout: "verified"}' <<< "$result" > "$RUNNER_TEMP/service-deploy.json"
+              workflowRun: $run, environmentOperationId: $operation, rollout: "verified"}' <<< "$result" > "$RUNNER_TEMP/service-deploy.json"
           printf '### Verified rollout\n\n- Environment `%s`\n- Deployment `%s/%s` revision `%s`\n- Ready Pods `%s`\n' \
             "$DEPLOY_ENVIRONMENT" "$NAMESPACE" "$DEPLOYMENT" "$deployment_revision" \
             "$(jq -r '.readyPods | join(", ")' <<< "$result")" >> "$GITHUB_STEP_SUMMARY"
@@ -405,3 +431,11 @@ jobs:
           name: deploy-${{ inputs.namespace }}-${{ inputs.environment }}-${{ inputs.revision }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/service-deploy.json
           if-no-files-found: error
+
+      - name: Release the standalone environment lock
+        if: ${{ success() && steps.environment_lock.outputs.owned_receipt != '' }}
+        env:
+          OWNED_LOCK: ${{ steps.environment_lock.outputs.owned_receipt }}
+        run: |
+          python3 "$RUNNER_TEMP/deploy-infrastructure/operations/environment_lock.py" \
+            --environment "$DEPLOY_ENVIRONMENT" release --receipt "$OWNED_LOCK"

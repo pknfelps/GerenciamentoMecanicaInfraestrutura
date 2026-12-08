@@ -137,6 +137,8 @@ Para os testes de Saga que usam SQS local, o consumidor passa `saga_sqs: true`.
 
 ### Deploy reutilizável dos microsserviços
 
+O deploy avulso usa a [trava por ambiente no S3](operations/environment-lock.md). O roteiro cobre o uso do recibo pelo coordenador e a recuperação após uma interrupção.
+
 O [workflow de deploy](.github/workflows/reusable-service-deploy.yml) recebe o SHA do serviço, a execução e a tentativa da CI, o repositório ECR e os caminhos do Dockerfile e do overlay. O consumidor fixa o SHA de Infraestrutura e concede `actions: read`, `contents: read` e `id-token: write`.
 
 O workflow aceita `develop` para `hom` e `main` para `prd`. A revisão deve pertencer à branch de destino. Use uma execução de `.github/workflows/ci.yml` por `push` ou disparo manual, com as verificações da CI reutilizável aprovadas para o SHA exato e o artefato `coverage-<sha>` disponível na primeira publicação. Cada ambiente fornece `AWS_REGION` e `AWS_ROLE_ARN`. Um workload que usa outra variável de role no mesmo repositório pode informar `aws_role_variable`. A role precisa publicar e consultar o repositório ECR imutável do serviço, descrever o cluster EKS e aplicar e verificar recursos no namespace do serviço.
