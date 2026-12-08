@@ -12,9 +12,9 @@ on:
         required: true
         type: string
       ci_run_id:
-        description: ID of CI run for the tested commit in this repository
-        required: true
+        description: ID of the approved CI run for manual deploys. Push deploys resolve their own CI run.
         type: string
+        default: ""
       ci_run_attempt:
         description: Approved attempt of the CI run
         type: number
@@ -79,8 +79,6 @@ defaults:
 
 env:
   REVISION: ${{ inputs.revision }}
-  CI_RUN_ID: ${{ inputs.ci_run_id }}
-  CI_ATTEMPT: ${{ inputs.ci_run_attempt }}
   DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
   ECR_REPOSITORY: ${{ inputs.ecr_repository }}
   REQUESTED_DIGEST: ${{ inputs.image_digest }}
@@ -96,25 +94,34 @@ jobs:
   evidence:
     name: Verify the service CI
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 35
     permissions:
       actions: read
       contents: read
     outputs:
       ci_url: ${{ steps.ci.outputs.url }}
+      ci_run_id: ${{ steps.ci.outputs.run_id }}
+      ci_run_attempt: ${{ steps.ci.outputs.attempt }}
       coverage_url: ${{ steps.coverage.outputs.url }}
       coverage: ${{ steps.coverage.outputs.coverage }}
       passed_tests: ${{ steps.coverage.outputs.passed_tests }}
       openapi_artifact_id: ${{ steps.openapi.outputs.id }}
     steps:
       - name: Check target environment and inputs
+        env:
+          CI_RUN_ID: ${{ inputs.ci_run_id }}
+          CI_ATTEMPT: ${{ inputs.ci_run_attempt }}
         run: |
           case "$DEPLOY_ENVIRONMENT:$GITHUB_REF" in
             hom:refs/heads/develop|prd:refs/heads/main) ;;
             *) echo '::error::Use develop/hom or main/prd.'; exit 1 ;;
           esac
           [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
-          [[ "$CI_RUN_ID" =~ ^[1-9][0-9]*$ && "$CI_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          case "$GITHUB_EVENT_NAME" in
+            push) [[ "$REVISION" == "$GITHUB_SHA" && -z "$CI_RUN_ID" && -z "$REQUESTED_DIGEST" ]] ;;
+            workflow_dispatch) [[ "$CI_RUN_ID" =~ ^[1-9][0-9]*$ && "$CI_ATTEMPT" =~ ^[1-9][0-9]*$ ]] ;;
+            *) echo '::error::Use push or workflow_dispatch.'; exit 1 ;;
+          esac
           [[ "$ECR_REPOSITORY" =~ ^mecanica/[a-z0-9]+([._-][a-z0-9]+)*$ ]]
           [[ -z "$REQUESTED_DIGEST" || "$REQUESTED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           [[ "$OPENAPI_COMPONENT" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
@@ -141,19 +148,24 @@ jobs:
         id: ci
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ inputs.ci_run_id }}
+          CI_ATTEMPT: ${{ inputs.ci_run_attempt }}
         run: |
           git merge-base --is-ancestor "$REVISION" "$GITHUB_SHA" || {
             echo '::error::The selected commit does not belong to the target branch history.'
             exit 1
           }
-          python3 .deploy-infrastructure/operations/service_deploy.py evidence
+          approved="$(python3 .deploy-infrastructure/operations/service_deploy.py evidence)"
+          read -r run_id attempt <<< "$approved"
+          printf 'run_id=%s\nattempt=%s\n' "$run_id" "$attempt" >> "$GITHUB_OUTPUT"
           printf 'url=%s/%s/actions/runs/%s/attempts/%s\n' \
-            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$CI_RUN_ID" "$CI_ATTEMPT" >> "$GITHUB_OUTPUT"
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run_id" "$attempt" >> "$GITHUB_OUTPUT"
 
       - name: Find the approved CI OpenAPI artifact
         id: openapi
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ steps.ci.outputs.run_id }}
         run: |
           artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/artifacts" \
             -f name="openapi-$REVISION" --method GET \
@@ -165,6 +177,7 @@ jobs:
         id: artifact
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ steps.ci.outputs.run_id }}
         run: |
           artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/artifacts" \
             -f name="coverage-$REVISION" --method GET \
@@ -177,7 +190,7 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.ci_run_id }}
+          run-id: ${{ steps.ci.outputs.run_id }}
           artifact-ids: ${{ steps.artifact.outputs.id }}
           merge-multiple: true
           path: ${{ runner.temp }}/approved-coverage
@@ -187,6 +200,7 @@ jobs:
         if: steps.artifact.outputs.id != ''
         env:
           ARTIFACT_ID: ${{ steps.artifact.outputs.id }}
+          CI_RUN_ID: ${{ steps.ci.outputs.run_id }}
         run: |
           summary="$RUNNER_TEMP/approved-coverage/summary.md"
           grep -Fx -- "- Commit testado \`$REVISION\`" "$summary"
@@ -214,6 +228,8 @@ jobs:
       deployment_revision: ${{ steps.rollout.outputs.revision }}
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
+      CI_RUN_ID: ${{ needs.evidence.outputs.ci_run_id }}
+      CI_ATTEMPT: ${{ needs.evidence.outputs.ci_run_attempt }}
       DOCKERFILE: ${{ inputs.dockerfile }}
       BUILD_CONTEXT: ${{ inputs.docker_context }}
       CI_URL: ${{ needs.evidence.outputs.ci_url }}
@@ -256,10 +272,21 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.ci_run_id }}
+          run-id: ${{ needs.evidence.outputs.ci_run_id }}
           artifact-ids: ${{ needs.evidence.outputs.openapi_artifact_id }}
           merge-multiple: true
           path: ${{ runner.temp }}/approved-openapi
+
+      - name: Confirm the automatic deploy still targets the branch tip
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq '.commit.sha')"
+          if [[ "$tip" != "$REVISION" ]]; then
+            echo '::error::A newer commit superseded this automatic deploy.'
+            exit 1
+          fi
 
       - name: Authenticate to AWS with OIDC
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
