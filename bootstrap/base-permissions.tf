@@ -470,6 +470,7 @@ locals {
           "arn:aws:eks:${var.aws_region}:${var.aws_account_id}:nodegroup/${var.project_name}-${environment}-eks/${var.project_name}-${environment}-eks-nodes/*",
           "arn:aws:eks:${var.aws_region}:${var.aws_account_id}:addon/${var.project_name}-${environment}-eks/eks-pod-identity-agent/*",
           "arn:aws:eks:${var.aws_region}:${var.aws_account_id}:addon/${var.project_name}-${environment}-eks/metrics-server/*",
+          "arn:aws:eks:${var.aws_region}:${var.aws_account_id}:addon/${var.project_name}-${environment}-eks/vpc-cni/*",
 
         ]
       },
@@ -786,10 +787,10 @@ resource "aws_iam_policy" "base_network_create" {
   for_each = local.environments
   name     = "${var.project_name}-${each.key}-base-network_create"
   path     = "/${var.project_name}/pipelines/"
-  policy   = jsonencode(local.base_network_create_policies[each.key])
+  policy   = jsonencode(local.network_create_with_nodes[each.key])
   lifecycle {
     precondition {
-      condition     = length(jsonencode(local.base_network_create_policies[each.key])) <= 6144
+      condition     = length(jsonencode(local.network_create_with_nodes[each.key])) <= 6144
       error_message = "A policy gerenciada ultrapassa o limite IAM de 6144 caracteres."
     }
   }
@@ -805,10 +806,10 @@ resource "aws_iam_policy" "base_network_manage" {
   for_each = local.environments
   name     = "${var.project_name}-${each.key}-base-network_manage"
   path     = "/${var.project_name}/pipelines/"
-  policy   = jsonencode(local.base_network_manage_policies[each.key])
+  policy   = jsonencode(local.network_manage_with_nodes[each.key])
   lifecycle {
     precondition {
-      condition     = length(jsonencode(local.base_network_manage_policies[each.key])) <= 6144
+      condition     = length(jsonencode(local.network_manage_with_nodes[each.key])) <= 6144
       error_message = "A policy gerenciada ultrapassa o limite IAM de 6144 caracteres."
     }
   }

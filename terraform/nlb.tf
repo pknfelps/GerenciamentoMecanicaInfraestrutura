@@ -27,15 +27,35 @@ resource "aws_security_group" "nlb" {
     from_port       = 30080
     to_port         = 30080
     protocol        = "tcp"
-    security_groups = [aws_eks_cluster.main.vpc_config[0].cluster_security_group_id]
+    security_groups = [aws_security_group.workload_nodes.id]
     description     = "Trafego e health checks ao NodePort da API"
   }
   egress {
     from_port       = local.smtp_node_port
     to_port         = local.smtp_node_port
     protocol        = "tcp"
-    security_groups = [aws_eks_cluster.main.vpc_config[0].cluster_security_group_id]
+    security_groups = [aws_security_group.workload_nodes.id]
     description     = "Trafego e health checks ao NodePort SMTP4dev"
+  }
+  dynamic "ingress" {
+    for_each = local.public_workloads
+    content {
+      from_port       = ingress.value.listener
+      to_port         = ingress.value.listener
+      protocol        = "tcp"
+      security_groups = [aws_security_group.gateway.id]
+      description     = "${ingress.key}: entrada do VPC Link"
+    }
+  }
+  dynamic "egress" {
+    for_each = local.public_workloads
+    content {
+      from_port       = egress.value.node
+      to_port         = egress.value.node
+      protocol        = "tcp"
+      security_groups = [aws_security_group.workload_nodes.id]
+      description     = "${egress.key}: NodePort e verificacao de prontidao"
+    }
   }
 }
 
@@ -44,7 +64,7 @@ resource "aws_security_group_rule" "api_from_nlb" {
   from_port                = 30080
   to_port                  = 30080
   protocol                 = "tcp"
-  security_group_id        = aws_eks_cluster.main.vpc_config[0].cluster_security_group_id
+  security_group_id        = aws_security_group.workload_nodes.id
   source_security_group_id = aws_security_group.nlb.id
   description              = "API aceita o NLB do proprio ambiente"
 }

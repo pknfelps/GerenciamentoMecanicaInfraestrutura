@@ -1,5 +1,61 @@
 mock_provider "aws" {}
 
+run "base_workload_ingress_permissions" {
+  command = plan
+
+  override_resource {
+    target          = aws_iam_role.saga_recovery["hom"]
+    override_during = plan
+    values          = { arn = "arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-hom-saga-recovery-github" }
+  }
+
+  override_resource {
+    target          = aws_iam_role.saga_recovery["prd"]
+    override_during = plan
+    values          = { arn = "arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-prd-saga-recovery-github" }
+  }
+
+  assert {
+    condition = alltrue([
+      for env in ["hom", "prd"] : (
+        length(aws_iam_role_policy.pipeline["${env}-base"].policy)
+        + length(aws_iam_role_policy.base_gateway_network[env].policy)
+        + length(aws_iam_role_policy.base_metadata_network[env].policy)
+        + length(aws_iam_role_policy.base_saga_recovery_access[env].policy)
+        + length(try(aws_iam_role_policy.base_legacy_cleanup[env].policy, ""))
+      ) <= 10240
+    ])
+    error_message = "As policies inline agregadas da base devem caber no limite IAM."
+  }
+
+  assert {
+    condition = alltrue([
+      for env, policy in aws_iam_policy.base_network_manage :
+      length(policy.policy) <= 6144 &&
+      alltrue([
+        for statement in jsondecode(policy.policy).Statement :
+        statement.Condition.StringEquals["ec2:ResourceTag/Name"] == "mecanica-${env}-eks-workload-nodes"
+        if contains(["ManageNodeSecurityGroup", "ManageNodeLaunchTemplate"], statement.Sid)
+      ])
+    ])
+    error_message = "A policy deve gerenciar somente o grupo de rede e launch template dos nós do ambiente."
+  }
+
+  assert {
+    condition = alltrue([
+      for env, policy in aws_iam_policy.base_nlb : length(policy.policy) <= 6144 && alltrue([
+        for service in ["atendimento", "os", "catalogo-estoque", "pagamento", "compositor"] :
+        alltrue([
+          for statement in jsondecode(policy.policy).Statement :
+          contains(statement.Resource, "arn:aws:elasticloadbalancing:us-east-1:121754142617:targetgroup/mecanica-${env}-${service}/*")
+          if contains(["CreateOwnNlbAndTargetGroup", "ManageOwnNlbAndTargetGroup", "TagOwnNlbResources"], statement.Sid)
+        ])
+      ])
+    ])
+    error_message = "A role da base deve criar, alterar e etiquetar os cinco grupos de destino do seu ambiente."
+  }
+}
+
 variables {
   aws_account_id       = "121754142617"
   new_relic_account_id = "1234567"

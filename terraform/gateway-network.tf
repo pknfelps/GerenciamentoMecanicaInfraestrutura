@@ -15,3 +15,14 @@ resource "aws_vpc_security_group_egress_rule" "gateway_to_nlb" {
   description                  = "Gateway acessa somente o NLB interno da API"
   tags                         = { Component = "gateway-network" }
 }
+
+resource "aws_vpc_security_group_egress_rule" "gateway_to_workload_listeners" {
+  for_each                     = local.public_workloads
+  security_group_id            = aws_security_group.gateway.id
+  referenced_security_group_id = aws_security_group.nlb.id
+  ip_protocol                  = "tcp"
+  from_port                    = each.value.listener
+  to_port                      = each.value.listener
+  description                  = "${each.key}: listener do NLB interno"
+  tags                         = { Component = "gateway-network" }
+}

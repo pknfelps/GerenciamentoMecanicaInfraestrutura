@@ -19,10 +19,13 @@ revisions=null
 if [ -z "${GATEWAY_COMPONENT_REVISIONS:-}" ]; then
   names+=("$prefix/api/v2/deployment")
 else
-  revisions="$(printf '%s\n' "$GATEWAY_COMPONENT_REVISIONS" | jq -cse --slurpfile map ../config/public-routes.json '
+  revisions="$(printf '%s\n' "$GATEWAY_COMPONENT_REVISIONS" |
+    jq -cse --arg env "$TARGET_ENVIRONMENT" --slurpfile map ../config/public-routes.json '
     def sha: type == "string" and test("^[0-9a-f]{40}$");
-    select(length == 1) | .[0] | select(type == "object" and keys == ($map[0] | keys) and all(.[]; sha))')" || {
-    echo '::error::Informe um JSON com um SHA completo para cada componente do mapa publico.' >&2
+    ($map[0] | with_entries(select(.value.homPilot == true)) | keys) as $pilot |
+    select(length == 1) | .[0] | select(type == "object" and
+      (keys == ($map[0] | keys) or ($env == "hom" and keys == $pilot)) and all(.[]; sha))')" || {
+    echo '::error::Informe um SHA completo por componente do mapa ou, em Hom, os SHAs de auth, os e compositor.' >&2
     exit 1
   }
 fi

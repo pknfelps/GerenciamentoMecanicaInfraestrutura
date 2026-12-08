@@ -1,7 +1,17 @@
-resource "aws_iam_role_policy" "base_nlb" {
+locals {
+  workload_target_arns = {
+    for environment in local.environments : environment => [
+      for service in keys(jsondecode(file("${path.module}/../config/public-routes.json"))) :
+      "arn:aws:elasticloadbalancing:${var.aws_region}:${var.aws_account_id}:targetgroup/${var.project_name}-${environment}-${service}/*"
+      if service != "auth"
+    ]
+  }
+}
+
+resource "aws_iam_policy" "base_nlb" {
   for_each = local.environments
-  name     = "base-nlb"
-  role     = aws_iam_role.pipeline["${each.key}-base"].id
+  name     = "${var.project_name}-${each.key}-base-nlb"
+  path     = "/${var.project_name}/pipelines/"
   policy = jsonencode({
     "Version" : "2012-10-17",
     "Statement" : [
@@ -35,10 +45,10 @@ resource "aws_iam_role_policy" "base_nlb" {
           "elasticloadbalancing:CreateLoadBalancer",
           "elasticloadbalancing:CreateTargetGroup"
         ],
-        "Resource" : [
+        "Resource" : concat(local.workload_target_arns[each.key], [
           "arn:aws:elasticloadbalancing:${var.aws_region}:${var.aws_account_id}:loadbalancer/net/${var.project_name}-${each.key}-api/*",
           "arn:aws:elasticloadbalancing:${var.aws_region}:${var.aws_account_id}:targetgroup/${var.project_name}-${each.key}-api/*"
-        ],
+        ]),
         "Condition" : {
           "StringEquals" : {
             "aws:RequestTag/Project" : "${var.project_name}",
@@ -59,10 +69,10 @@ resource "aws_iam_role_policy" "base_nlb" {
           "elasticloadbalancing:ModifyTargetGroupAttributes",
           "elasticloadbalancing:DeleteTargetGroup"
         ],
-        "Resource" : [
+        "Resource" : concat(local.workload_target_arns[each.key], [
           "arn:aws:elasticloadbalancing:${var.aws_region}:${var.aws_account_id}:loadbalancer/net/${var.project_name}-${each.key}-api/*",
           "arn:aws:elasticloadbalancing:${var.aws_region}:${var.aws_account_id}:targetgroup/${var.project_name}-${each.key}-api/*"
-        ],
+        ]),
         "Condition" : {
           "StringEquals" : {
             "aws:ResourceTag/Project" : "${var.project_name}",
@@ -91,11 +101,11 @@ resource "aws_iam_role_policy" "base_nlb" {
           "elasticloadbalancing:AddTags",
           "elasticloadbalancing:RemoveTags"
         ],
-        "Resource" : [
+        "Resource" : concat(local.workload_target_arns[each.key], [
           "arn:aws:elasticloadbalancing:${var.aws_region}:${var.aws_account_id}:loadbalancer/net/${var.project_name}-${each.key}-api/*",
           "arn:aws:elasticloadbalancing:${var.aws_region}:${var.aws_account_id}:targetgroup/${var.project_name}-${each.key}-api/*",
           "arn:aws:elasticloadbalancing:${var.aws_region}:${var.aws_account_id}:listener/net/${var.project_name}-${each.key}-api/*/*"
-        ]
+        ])
       },
       {
         "Sid" : "AttachOwnEksGroup",
@@ -173,4 +183,10 @@ resource "aws_iam_role_policy" "base_nlb" {
       }
     ]
   })
+}
+
+resource "aws_iam_role_policy_attachment" "base_nlb" {
+  for_each   = aws_iam_policy.base_nlb
+  role       = aws_iam_role.pipeline["${each.key}-base"].name
+  policy_arn = each.value.arn
 }

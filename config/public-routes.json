@@ -1,5 +1,6 @@
 {
   "auth": {
+    "homPilot": true,
     "repository": "pknfelps/GerenciamentoMecanicaServerless",
     "routes": {
       "POST /Authentication": [],
@@ -13,6 +14,7 @@
   },
   "atendimento": {
     "listenerPort": 8081,
+    "nodePort": 30081,
     "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
     "routes": {
       "GET /Customers": ["Mechanic"],
@@ -27,6 +29,7 @@
   },
   "catalogo-estoque": {
     "listenerPort": 8083,
+    "nodePort": 30083,
     "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
     "routes": {
       "GET /Catalog": ["Mechanic"],
@@ -43,6 +46,8 @@
   },
   "os": {
     "listenerPort": 8082,
+    "nodePort": 30082,
+    "homPilot": true,
     "repository": "pknfelps/GerenciamentoMecanicaOS",
     "routes": {
       "POST /Orders": ["Mechanic"],
@@ -60,6 +65,8 @@
   },
   "compositor": {
     "listenerPort": 8085,
+    "nodePort": 30085,
+    "homPilot": true,
     "repository": "pknfelps/GerenciamentoMecanicaOS",
     "routes": {
       "GET /Orders/{id}/details": ["Mechanic"],
@@ -69,6 +76,7 @@
   },
   "pagamento": {
     "listenerPort": 8084,
+    "nodePort": 30084,
     "repository": "pknfelps/GerenciamentoMecanicaPagamento",
     "routes": {
       "GET /Orders/{order_id}/payment-details": ["Customer"],

@@ -141,6 +141,11 @@ jobs:
         run: |
           kubectl apply -k kubernetes/workload-namespaces
           kubectl apply -k kubernetes
+      - name: Apply workload ingress NetworkPolicies
+        run: |
+          kubectl -n kube-system rollout status daemonset/aws-node --timeout=300s
+          terraform -chdir=terraform output -json workload_ingress_nlb \
+            | python3 operations/workload_ingress.py --environment "$TARGET_ENVIRONMENT" --region us-east-1
       - name: Prepare certificates for internal HTTPS
         run: python3 operations/internal_tls.py --environment "$TARGET_ENVIRONMENT"
       - name: Configure Saga recovery access

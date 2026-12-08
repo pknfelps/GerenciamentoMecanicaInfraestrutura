@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       component_revisions:
-        description: 'JSON com os SHAs dos seis componentes da Fase 4'
+        description: 'JSON de SHAs da Fase 4 ou do piloto de Hom (auth, os, compositor)'
         type: string
   workflow_dispatch:
     inputs:
@@ -25,7 +25,7 @@ on:
         description: 'No monolito, SHA completo do contrato da AuthFunction implantada'
         type: string
       component_revisions:
-        description: 'Na Fase 4, JSON com os SHAs de auth, atendimento, catalogo-estoque, os, compositor e pagamento'
+        description: 'JSON de SHAs da Fase 4 ou do piloto de Hom (auth, os, compositor)'
         type: string
 
 permissions: {}

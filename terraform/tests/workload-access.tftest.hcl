@@ -269,3 +269,123 @@ run "production_runtime_secrets_are_isolated" {
     error_message = "Prd não deve herdar as permissões de Mercado Pago de Hom."
   }
 }
+
+run "workload_ingress_keeps_each_hop_on_its_own_port" {
+  command = plan
+
+  override_resource {
+    target          = aws_security_group.workload_nodes
+    override_during = plan
+    values          = { id = "sg-0101" }
+  }
+
+  override_resource {
+    target          = aws_security_group.nlb
+    override_during = plan
+    values          = { id = "sg-0102" }
+  }
+
+  override_resource {
+    target          = aws_security_group.gateway
+    override_during = plan
+    values          = { id = "sg-0103" }
+  }
+
+  override_resource {
+    target          = aws_lb.api
+    override_during = plan
+    values          = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/net/mecanica-hom-api/0123456789abcdef" }
+  }
+
+  override_resource {
+    target          = aws_lb_target_group.workload["atendimento"]
+    override_during = plan
+    values          = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/mecanica-hom-atendimento/0123456789abcde0" }
+  }
+
+  override_resource {
+    target          = aws_lb_target_group.workload["os"]
+    override_during = plan
+    values          = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/mecanica-hom-os/0123456789abcde1" }
+  }
+
+  override_resource {
+    target          = aws_lb_target_group.workload["catalogo-estoque"]
+    override_during = plan
+    values          = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/mecanica-hom-catalogo-estoque/0123456789abcde2" }
+  }
+
+  override_resource {
+    target          = aws_lb_target_group.workload["pagamento"]
+    override_during = plan
+    values          = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/mecanica-hom-pagamento/0123456789abcde3" }
+  }
+
+  override_resource {
+    target          = aws_lb_target_group.workload["compositor"]
+    override_during = plan
+    values          = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/mecanica-hom-compositor/0123456789abcde4" }
+  }
+
+  assert {
+    condition = {
+      for service, listener in aws_lb_listener.workload :
+      service => "${listener.port}:${aws_lb_target_group.workload[service].port}"
+      } == {
+      atendimento        = "8081:30081"
+      os                 = "8082:30082"
+      "catalogo-estoque" = "8083:30083"
+      pagamento          = "8084:30084"
+      compositor         = "8085:30085"
+    }
+    error_message = "Os cinco pares de listener e NodePort devem seguir o mapa aprovado."
+  }
+
+  assert {
+    condition = alltrue([
+      for service, target in aws_lb_target_group.workload :
+      target.target_type == "instance" && target.protocol == "TCP" && !target.preserve_client_ip
+      && one(target.health_check).port == tostring(target.port)
+      && one(target.health_check).path == "/health/ready"
+      && aws_autoscaling_attachment.workload[service].lb_target_group_arn == target.arn
+      && aws_lb_listener.workload[service].load_balancer_arn == aws_lb.api.arn
+      && one(aws_lb_listener.workload[service].default_action).target_group_arn == target.arn
+    ])
+    error_message = "O NLB deve alcançar o NodePort do próprio workload e preservar a origem do NLB até o Pod."
+  }
+
+  assert {
+    condition = alltrue([
+      for service, node_ingress in aws_security_group_rule.workload_node_port_from_nlb :
+      node_ingress.from_port == local.public_workloads[service].node && node_ingress.to_port == node_ingress.from_port
+      && node_ingress.security_group_id == aws_security_group.workload_nodes.id
+      && node_ingress.source_security_group_id == aws_security_group.nlb.id
+      && aws_vpc_security_group_egress_rule.gateway_to_workload_listeners[service].referenced_security_group_id == aws_security_group.nlb.id
+      && aws_vpc_security_group_egress_rule.gateway_to_workload_listeners[service].from_port == local.public_workloads[service].listener
+      && anytrue([
+        for rule in aws_security_group.nlb.ingress :
+        rule.from_port == local.public_workloads[service].listener && rule.to_port == rule.from_port
+        && rule.security_groups == toset([aws_security_group.gateway.id])
+        && try(length(rule.cidr_blocks), 0) == 0 && try(length(rule.ipv6_cidr_blocks), 0) == 0
+      ])
+      && anytrue([
+        for rule in aws_security_group.nlb.egress :
+        rule.from_port == node_ingress.from_port && rule.to_port == rule.from_port
+        && rule.security_groups == toset([aws_security_group.workload_nodes.id])
+        && try(length(rule.cidr_blocks), 0) == 0 && try(length(rule.ipv6_cidr_blocks), 0) == 0
+      ])
+    ])
+    error_message = "VPC Link, NLB e nós devem ter regras por porta e apenas para os SGs esperados."
+  }
+
+  assert {
+    condition = (
+      aws_launch_template.workload_nodes.vpc_security_group_ids == toset([aws_security_group.workload_nodes.id])
+      && alltrue([for rule in aws_security_group_rule.node_internal_tcp : rule.to_port < 30000])
+      && jsondecode(aws_eks_addon.vpc_cni.configuration_values).enableNetworkPolicy == "true"
+      && local.configuration["api-security-group-id"] == aws_security_group.workload_nodes.id
+      && local.configuration["init-security-group-id"] == aws_security_group.workload_nodes.id
+    )
+    error_message = "O grupo exclusivo dos nós deve proteger os NodePorts e continuar a ligação do RDS com o cluster."
+  }
+}
