@@ -141,6 +141,8 @@ jobs:
         run: |
           kubectl apply -k kubernetes/workload-namespaces
           kubectl apply -k kubernetes
+      - name: Prepare certificates for internal HTTPS
+        run: python3 operations/internal_tls.py --environment "$TARGET_ENVIRONMENT"
       - name: Configure Saga recovery access
         run: |
           kubectl apply -f kubernetes/saga-recovery/admission.yaml
