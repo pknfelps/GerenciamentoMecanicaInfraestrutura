@@ -131,7 +131,7 @@ run "base_workload_eks_access" {
   }
 }
 
-run "base_can_manage_compositor_identity" {
+run "base_can_manage_environment_runtime_identities" {
   command = plan
 
   assert {
@@ -139,11 +139,13 @@ run "base_can_manage_compositor_identity" {
       for environment, policy in local.base_jwt_policies :
       alltrue([
         for sid in ["ManagePodIdentityRuntimeRoles", "PassPodIdentityRuntimeRoles"] :
-        contains(one([for statement in policy.Statement : statement.Resource if statement.Sid == sid]),
-        "arn:aws:iam::121754142617:role/mecanica-${environment}-compositor-runtime")
+        toset(one([for statement in policy.Statement : statement.Resource if statement.Sid == sid])) == toset([
+          for component in ["api", "atendimento", "os", "catalogo-estoque", "pagamento", "compositor"] :
+          "arn:aws:iam::121754142617:role/mecanica-${environment}-${component}-runtime"
+        ])
       ])
     ])
-    error_message = "O bootstrap deve autorizar a pipeline base a gerenciar a role do Compositor em cada ambiente."
+    error_message = "A pipeline base deve gerenciar e passar apenas as roles de runtime do próprio ambiente."
   }
 }
 

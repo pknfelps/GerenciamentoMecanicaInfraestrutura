@@ -117,6 +117,7 @@ resource "aws_eks_pod_identity_association" "payment" {
   role_arn        = aws_iam_role.payment_runtime.arn
   depends_on = [
     aws_eks_addon.pod_identity_agent,
+    aws_iam_role_policy.business_runtime_secrets,
     aws_iam_role_policy.payment_dynamodb,
     aws_iam_role_policy.payment_mercado_pago,
     aws_iam_role_policy.payment_mercado_pago_webhook,
