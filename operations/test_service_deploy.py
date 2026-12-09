@@ -58,14 +58,17 @@ class ServiceDeployTests(unittest.TestCase):
             f"git/commits/{self.revision}": deepcopy(commits),
         }
 
-    def check_evidence(self, responses, run_id=25, attempt=2):
-        return check_ci(responses.__getitem__, self.repository, "develop", self.revision, run_id, attempt)
+    def check_evidence(self, responses):
+        return check_ci(responses.__getitem__, self.repository, "develop", self.revision)
 
     def test_rerun_can_use_successful_jobs_from_the_original_attempt(self):
         self.assertEqual((25, 2, self.tested, 11), self.check_evidence(self.ci_responses()))
 
-    def test_automatic_deploy_selects_the_approved_pr_ci(self):
-        self.assertEqual((25, 2, self.tested, 11), self.check_evidence(self.ci_responses(), run_id=None))
+    def test_deploy_requires_ci_for_the_pr_head(self):
+        responses = self.ci_responses()
+        responses[self.search_path]["workflow_runs"] = []
+        with self.assertRaisesRegex(ValueError, "Nenhuma execução de CI"):
+            self.check_evidence(responses)
 
     def test_integration_without_matching_merged_pr_is_rejected(self):
         for field, value in (("merged_at", None), ("merge_commit_sha", self.tested)):

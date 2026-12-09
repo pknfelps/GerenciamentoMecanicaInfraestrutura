@@ -104,12 +104,11 @@ def tested_merge(get, run_path, pr_number, openapi_job):
     return shas[0], True
 
 
-def check_ci(get, repository, branch, revision, run_id=None, attempt=1):
+def check_ci(get, repository, branch, revision):
     pr = find_merged_pr(get, repository, branch, revision)
     head_sha = pr["head"]["sha"]
     head_branch = pr["head"]["ref"]
-    if run_id is None:
-        run_id, attempt = find_pr_ci(get, head_sha, head_branch)
+    run_id, attempt = find_pr_ci(get, head_sha, head_branch)
     run_path = f"actions/runs/{run_id}"
     run = get(f"{run_path}/attempts/{attempt}")
     require(
@@ -238,10 +237,7 @@ def main():
     revision = env["REVISION"]
 
     if args.command == "evidence":
-        run_id = int(env["CI_RUN_ID"]) if env["CI_RUN_ID"] else None
-        evidence = check_ci(github_get, env["GITHUB_REPOSITORY"], env["GITHUB_REF_NAME"],
-                            revision, run_id, int(env["CI_ATTEMPT"]))
-        print(*evidence)
+        print(*check_ci(github_get, env["GITHUB_REPOSITORY"], env["GITHUB_REF_NAME"], revision))
         return
 
     deployment = env["DEPLOYMENT"]

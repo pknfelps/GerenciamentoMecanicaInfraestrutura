@@ -7,18 +7,6 @@ on:
         description: Deployment environment (hom or prd)
         required: true
         type: string
-      revision:
-        description: Full SHA of the integrated service commit
-        required: true
-        type: string
-      ci_run_id:
-        description: Approved pull request CI run ID for manual deploys
-        type: string
-        default: ""
-      ci_run_attempt:
-        description: Approved attempt of the CI run
-        type: number
-        default: 1
       ecr_repository:
         description: ECR repository name (mecanica/<component>)
         required: true
@@ -51,7 +39,7 @@ on:
         type: string
         default: AWS_ROLE_ARN
       image_digest:
-        description: Published digest to reapply using the original CI run and attempt
+        description: Expected published digest for the branch revision and its approved PR CI
         type: string
         default: ""
       environment_lock:
@@ -78,7 +66,7 @@ defaults:
     shell: bash
 
 env:
-  REVISION: ${{ inputs.revision }}
+  REVISION: ${{ github.sha }}
   DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
   ECR_REPOSITORY: ${{ inputs.ecr_repository }}
   REQUESTED_DIGEST: ${{ inputs.image_digest }}
@@ -92,7 +80,7 @@ env:
 
 jobs:
   evidence:
-    name: Verify the service CI
+    name: Verify the approved PR CI
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -111,9 +99,6 @@ jobs:
       openapi_artifact_id: ${{ steps.openapi.outputs.id }}
     steps:
       - name: Check target environment and inputs
-        env:
-          CI_RUN_ID: ${{ inputs.ci_run_id }}
-          CI_ATTEMPT: ${{ inputs.ci_run_attempt }}
         run: |
           case "$DEPLOY_ENVIRONMENT:$GITHUB_REF" in
             hom:refs/heads/develop|prd:refs/heads/main) ;;
@@ -121,8 +106,8 @@ jobs:
           esac
           [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
           case "$GITHUB_EVENT_NAME" in
-            push) [[ "$REVISION" == "$GITHUB_SHA" && -z "$CI_RUN_ID" && -z "$REQUESTED_DIGEST" ]] ;;
-            workflow_dispatch) [[ "$CI_RUN_ID" =~ ^[1-9][0-9]*$ && "$CI_ATTEMPT" =~ ^[1-9][0-9]*$ ]] ;;
+            push) [[ -z "$REQUESTED_DIGEST" ]] ;;
+            workflow_dispatch) ;;
             *) echo '::error::Use push or workflow_dispatch.'; exit 1 ;;
           esac
           [[ "$ECR_REPOSITORY" =~ ^mecanica/[a-z0-9]+([._-][a-z0-9]+)*$ ]]
@@ -131,13 +116,6 @@ jobs:
           for name in "$NAMESPACE" "$DEPLOYMENT" "$CONTAINER"; do
             [[ "$name" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]
           done
-
-      - name: Check out the target branch history
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
 
       - name: Check out deploy tools from this workflow revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -151,13 +129,7 @@ jobs:
         id: ci
         env:
           GH_TOKEN: ${{ github.token }}
-          CI_RUN_ID: ${{ inputs.ci_run_id }}
-          CI_ATTEMPT: ${{ inputs.ci_run_attempt }}
         run: |
-          git merge-base --is-ancestor "$REVISION" "$GITHUB_SHA" || {
-            echo '::error::The selected commit does not belong to the target branch history.'
-            exit 1
-          }
           approved="$(python3 .deploy-infrastructure/operations/service_deploy.py evidence)"
           read -r run_id attempt tested_sha pull_request <<< "$approved"
           printf 'run_id=%s\nattempt=%s\ntested_sha=%s\npull_request=%s\n' \
@@ -249,7 +221,7 @@ jobs:
       - name: Check out the approved service commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.revision }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Check out deploy tools from this workflow revision
@@ -286,14 +258,13 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/approved-openapi
 
-      - name: Confirm the automatic deploy still targets the branch tip
-        if: github.event_name == 'push'
+      - name: Confirm the deploy still targets the branch tip
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tip="$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq '.commit.sha')"
           if [[ "$tip" != "$REVISION" ]]; then
-            echo '::error::A newer commit superseded this automatic deploy.'
+            echo '::error::A newer commit superseded this deploy.'
             exit 1
           fi
 
@@ -389,9 +360,9 @@ jobs:
           file: ${{ steps.paths.outputs.dockerfile }}
           platforms: linux/amd64
           push: true
-          build-args: SOURCE_REVISION_ID=${{ inputs.revision }}
+          build-args: SOURCE_REVISION_ID=${{ github.sha }}
           labels: |
-            org.opencontainers.image.revision=${{ inputs.revision }}
+            org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             mecanica.ci.run=${{ needs.evidence.outputs.ci_url }}
             mecanica.ci.line-coverage=${{ needs.evidence.outputs.coverage }}
@@ -466,7 +437,7 @@ jobs:
       - name: Upload the deploy record
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: deploy-${{ inputs.namespace }}-${{ inputs.environment }}-${{ inputs.revision }}-${{ github.run_attempt }}
+          name: deploy-${{ inputs.namespace }}-${{ inputs.environment }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/service-deploy.json
           if-no-files-found: error
 
