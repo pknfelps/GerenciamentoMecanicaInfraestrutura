@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
@@ -39,6 +41,24 @@ def github_get(path):
     )
     with urlopen(request, timeout=30) as response:
         return json.load(response)
+
+
+def wait_for_push_ci(get, branch, revision, timeout=1500):
+    filters = urlencode({"branch": branch, "head_sha": revision, "event": "push", "per_page": 1})
+    path = f"actions/workflows/ci.yml/runs?{filters}"
+    deadline = monotonic() + timeout
+    while True:
+        runs = get(path)["workflow_runs"]
+        if runs and runs[0]["status"] == "completed":
+            run = runs[0]
+            require(
+                run["conclusion"] == "success",
+                f"A CI {run['id']} da revisão {revision} terminou com resultado {run['conclusion']}.",
+            )
+            return run["id"], run["run_attempt"]
+        remaining = deadline - monotonic()
+        require(remaining > 0, f"A CI de {branch} para a revisão {revision} não concluiu no prazo.")
+        sleep(min(15, remaining))
 
 
 def check_ci(get, repository, revision, run_id, attempt):
@@ -168,7 +188,12 @@ def main():
     revision = env["REVISION"]
 
     if args.command == "evidence":
-        check_ci(github_get, env["GITHUB_REPOSITORY"], revision, int(env["CI_RUN_ID"]), int(env["CI_ATTEMPT"]))
+        if env["GITHUB_EVENT_NAME"] == "push":
+            run_id, attempt = wait_for_push_ci(github_get, env["GITHUB_REF_NAME"], revision)
+        else:
+            run_id, attempt = int(env["CI_RUN_ID"]), int(env["CI_ATTEMPT"])
+        check_ci(github_get, env["GITHUB_REPOSITORY"], revision, run_id, attempt)
+        print(f"{run_id} {attempt}")
         return
 
     deployment = env["DEPLOYMENT"]

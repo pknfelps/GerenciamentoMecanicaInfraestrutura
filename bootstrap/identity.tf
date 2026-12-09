@@ -53,6 +53,7 @@ locals {
     for key, config in local.roles : key => {
       Version = "2012-10-17"
       Statement = concat(
+        [for statement in local.environment_lock_access[config.environment] : statement if config.component == "base"],
         jsondecode(config.state_key == null ? "[]" : jsonencode([
           {
             Sid      = "LocateStateBucket"

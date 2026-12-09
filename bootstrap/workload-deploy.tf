@@ -115,7 +115,7 @@ resource "aws_iam_role_policy" "workload_deploy" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
+    Statement = concat(local.environment_lock_access[each.value.environment], [{
       Sid      = "EcrAuthentication"
       Effect   = "Allow"
       Action   = "ecr:GetAuthorizationToken"
@@ -156,7 +156,7 @@ resource "aws_iam_role_policy" "workload_deploy" {
         "${local.bucket_arns.artifacts}/contracts/${each.value.component}/*/openapi.json.sha256",
       ]
       Condition = { StringEquals = { "s3:if-none-match" = "*" } }
-    }]
+    }])
   })
 }
 
