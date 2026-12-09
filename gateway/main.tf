@@ -32,7 +32,7 @@ resource "aws_api_gateway_rest_api" "gateway" {
   lifecycle {
     precondition {
       condition = (
-        startswith(local.api_contract.openapi, "3.0.") &&
+        alltrue([for contract in local.api_contracts : startswith(contract.openapi, "3.0.")]) &&
         startswith(local.auth_contract.openapi, "3.0.") &&
         local.auth_contract.info.version == "2.1.0" &&
         local.auth["auth-contracts-version"] == "1.0.0" &&
@@ -51,7 +51,7 @@ resource "aws_api_gateway_rest_api" "gateway" {
         alltrue([for route in local.api_operations :
           !contains(local.auth_owned_paths, lower(route.backend_path)) &&
           !strcontains(route.backend_path, "{proxy+") &&
-          contains(["[]", local.bearer_security], route.security)
+          contains(local.phase4 ? ["[]", "[{}]", local.bearer_security] : ["[]", local.bearer_security], route.security)
         ]) &&
         toset(keys(local.auth_contract.paths)) == toset([for route in values(local.auth_routes) : route.path]) &&
         toset([for route in local.auth_operations : route.key]) == toset(keys(local.auth_routes_by_operation)) &&
@@ -65,6 +65,25 @@ resource "aws_api_gateway_rest_api" "gateway" {
       error_message = "A API deve declarar metodos explicitos com seguranca publica ou Bearer. Auth deve declarar as sete operacoes com o casing e a seguranca aprovados."
     }
     precondition {
+      condition = !local.phase4 ? true : (
+        toset(keys(var.component_revisions)) == toset(keys(local.route_map)) &&
+        try(var.component_revisions.auth == var.auth_commit, false) &&
+        alltrue([for component, contract in local.api_contracts :
+          toset([for route in local.api_operations : "${upper(route.method)} ${route.backend_path}" if route.component == component]) ==
+          toset(keys(local.route_map[component].routes)) &&
+          alltrue([for route in local.api_operations :
+            try(length(local.route_map[component].routes["${upper(route.method)} ${route.backend_path}"]) > 0, false) ==
+            (route.security == local.bearer_security) if route.component == component
+          ])
+        ]) &&
+        alltrue([for operation, roles in local.route_map.auth.routes :
+          try(local.auth_routes_by_operation[operation].bearer, null) == (length(roles) > 0)
+        ]) &&
+        length(local.route_map.auth.routes) == length(local.auth_routes)
+      )
+      error_message = "Selecione as seis revisoes e use somente as operacoes e a seguranca declaradas no mapa publico."
+    }
+    precondition {
       condition = (
         data.aws_lb.api.internal &&
         data.aws_lb.api.load_balancer_type == "network" &&
@@ -72,12 +91,14 @@ resource "aws_api_gateway_rest_api" "gateway" {
         data.aws_lb.api.vpc_id == local.base["vpc-id"] &&
         data.aws_security_group.nlb.vpc_id == local.base["vpc-id"] &&
         contains(data.aws_lb.api.security_groups, data.aws_security_group.nlb.id) &&
-        data.aws_lb_listener.api.protocol == "TCP" &&
-        local.base["nlb-listener-port"] == "80" &&
-        local.base["nlb-listener-protocol"] == "TCP" &&
-        local.base["api-integration-uri"] == "http://${data.aws_lb.api.dns_name}:80"
+        (local.phase4 ? alltrue([for listener in data.aws_lb_listener.services : listener.protocol == "TCP"]) : (
+          data.aws_lb_listener.api[0].protocol == "TCP" &&
+          local.base["nlb-listener-port"] == "80" &&
+          local.base["nlb-listener-protocol"] == "TCP" &&
+          local.base["api-integration-uri"] == "http://${data.aws_lb.api.dns_name}:80"
+        ))
       )
-      error_message = "O destino deve ser o NLB interno da API do ambiente, com listener TCP 80 e URI HTTP correspondente."
+      error_message = "Use o NLB interno do ambiente com os listeners TCP do mapa de rotas."
     }
   }
 }
@@ -122,7 +143,8 @@ resource "aws_api_gateway_deployment" "gateway" {
     configuration = sha256(jsonencode({
       definition  = local.definition
       vpc_link_id = aws_apigatewayv2_vpc_link.api.id
-      api_sha256  = filesha256(var.api_contract_file)
+      # Preserve the deployment fingerprint for the monolith.
+      api_sha256  = local.phase4 ? jsonencode(local.api_contract_digests) : local.api_contract_digests.api
       auth_sha256 = filesha256(var.auth_contract_file)
     }))
   }

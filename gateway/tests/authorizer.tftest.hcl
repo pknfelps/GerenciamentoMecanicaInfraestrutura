@@ -162,7 +162,7 @@ override_data {
 }
 
 override_data {
-  target = data.aws_lb_listener.api
+  target = data.aws_lb_listener.api[0]
   values = {
     protocol = "TCP"
   }

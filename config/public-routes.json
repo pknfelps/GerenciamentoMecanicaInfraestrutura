@@ -12,6 +12,7 @@
     }
   },
   "atendimento": {
+    "listenerPort": 8081,
     "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
     "routes": {
       "GET /Customers": ["Mechanic"],
@@ -25,6 +26,7 @@
     }
   },
   "catalogo-estoque": {
+    "listenerPort": 8083,
     "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
     "routes": {
       "GET /Catalog": ["Mechanic"],
@@ -40,6 +42,7 @@
     }
   },
   "os": {
+    "listenerPort": 8082,
     "repository": "pknfelps/GerenciamentoMecanicaOS",
     "routes": {
       "POST /Orders": ["Mechanic"],
@@ -56,6 +59,7 @@
     }
   },
   "compositor": {
+    "listenerPort": 8085,
     "repository": "pknfelps/GerenciamentoMecanicaOS",
     "routes": {
       "GET /Orders/{id}/details": ["Mechanic"],
@@ -64,6 +68,7 @@
     }
   },
   "pagamento": {
+    "listenerPort": 8084,
     "repository": "pknfelps/GerenciamentoMecanicaPagamento",
     "routes": {
       "GET /Orders/{order_id}/payment-details": ["Customer"],
