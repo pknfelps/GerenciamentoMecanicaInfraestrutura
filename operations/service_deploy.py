@@ -81,7 +81,7 @@ def approved_jobs(get, run_path, head_sha, attempt):
     raise ValueError(f"Jobs obrigatórios ausentes: {', '.join(sorted(REQUIRED_JOBS - jobs.keys()))}.")
 
 
-def tested_merge(get, run_path, pr_number, openapi_job):
+def tested_merge_sha(pr_number, openapi_job):
     for step in openapi_job.get("steps", []):
         match = re.fullmatch(r"Generate and validate OpenAPI for PR #([1-9][0-9]*) at ([0-9a-f]{40})", step["name"])
         if match:
@@ -89,19 +89,9 @@ def tested_merge(get, run_path, pr_number, openapi_job):
                 int(match[1]) == pr_number and step["conclusion"] == "success",
                 f"O contrato OpenAPI não foi validado para o PR #{pr_number}.",
             )
-            return match[2], False
+            return match[2]
 
-    # Older PR runs expose the tested merge SHA in their two artifact names.
-    response = get(f"{run_path}/artifacts?per_page=100")
-    require(response["total_count"] <= len(response["artifacts"]), "A CI excedeu 100 artefatos.")
-    names = {artifact["name"] for artifact in response["artifacts"]}
-    shas = [
-        name.removeprefix("openapi-") for name in names
-        if re.fullmatch(r"openapi-[0-9a-f]{40}", name)
-        and f"coverage-{name.removeprefix('openapi-')}" in names
-    ]
-    require(len(shas) == 1, "Os artefatos da CI precisam identificar um único merge testado.")
-    return shas[0], True
+    raise ValueError(f"A CI do PR #{pr_number} precisa registrar o SHA do merge testado.")
 
 
 def check_ci(get, repository, branch, revision):
@@ -131,7 +121,7 @@ def check_ci(get, repository, branch, revision):
     )
 
     jobs = approved_jobs(get, run_path, head_sha, attempt)
-    tested_sha, legacy_run = tested_merge(get, run_path, pr["number"], jobs["Public OpenAPI"])
+    tested_sha = tested_merge_sha(pr["number"], jobs["Public OpenAPI"])
     tested = get(f"git/commits/{tested_sha}")
     integrated = get(f"git/commits/{revision}")
     parents = [parent["sha"] for parent in tested["parents"]]
@@ -139,11 +129,6 @@ def check_ci(get, repository, branch, revision):
         len(parents) == 2 and parents[1] == head_sha,
         "O merge testado precisa incluir o HEAD do PR.",
     )
-    if legacy_run:
-        require(
-            parents[0] == integrated["parents"][0]["sha"],
-            "A CI antiga precisa ter testado o PR sobre a mesma base usada no merge final.",
-        )
     require(
         tested["tree"]["sha"] == integrated["tree"]["sha"],
         f"O conteúdo de {revision} difere do merge testado {tested_sha}. "

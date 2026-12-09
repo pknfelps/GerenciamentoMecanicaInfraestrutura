@@ -38,10 +38,6 @@ on:
         description: GitHub Environment variable containing the AWS deploy role ARN
         type: string
         default: AWS_ROLE_ARN
-      image_digest:
-        description: Expected published digest for the branch revision and its approved PR CI
-        type: string
-        default: ""
       environment_lock:
         description: JSON receipt of the environment lock held by the coordinating operation
         type: string
@@ -69,7 +65,6 @@ env:
   REVISION: ${{ github.sha }}
   DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
   ECR_REPOSITORY: ${{ inputs.ecr_repository }}
-  REQUESTED_DIGEST: ${{ inputs.image_digest }}
   NAMESPACE: ${{ inputs.namespace }}
   DEPLOYMENT: ${{ inputs.deployment }}
   CONTAINER: ${{ inputs.container }}
@@ -106,12 +101,10 @@ jobs:
           esac
           [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
           case "$GITHUB_EVENT_NAME" in
-            push) [[ -z "$REQUESTED_DIGEST" ]] ;;
-            workflow_dispatch) ;;
+            push|workflow_dispatch) ;;
             *) echo '::error::Use push or workflow_dispatch.'; exit 1 ;;
           esac
           [[ "$ECR_REPOSITORY" =~ ^mecanica/[a-z0-9]+([._-][a-z0-9]+)*$ ]]
-          [[ -z "$REQUESTED_DIGEST" || "$REQUESTED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           [[ "$OPENAPI_COMPONENT" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
           for name in "$NAMESPACE" "$DEPLOYMENT" "$CONTAINER"; do
             [[ "$name" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]
@@ -336,10 +329,6 @@ jobs:
           else
             digest="$(jq -er 'select((.images | length) == 1 and (.failures | length) == 0) | .images[0].imageId.imageDigest' <<< "$lookup")"
             [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-          fi
-          if [[ -n "$REQUESTED_DIGEST" && "$digest" != "$REQUESTED_DIGEST" ]]; then
-            echo '::error::The digest does not match the immutable tag for the selected SHA and CI attempt.'
-            exit 1
           fi
           printf 'repository=%s\ntag=%s\nexisting_digest=%s\n' "$repository" "$tag" "$digest" >> "$GITHUB_OUTPUT"
 

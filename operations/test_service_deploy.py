@@ -100,18 +100,12 @@ class ServiceDeployTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "difere do merge testado"):
             self.check_evidence(responses)
 
-    def test_legacy_ci_reuses_artifact_names_for_the_same_merge_base(self):
+    def test_ci_must_record_the_tested_merge_sha(self):
         responses = self.ci_responses()
         jobs = responses[f"{self.run_path}/attempts/1/jobs?per_page=100"]["jobs"]
         openapi = next(job for job in jobs if job["name"].endswith(" / Public OpenAPI"))
         del openapi["steps"]
-        responses[f"{self.run_path}/artifacts?per_page=100"] = {
-            "total_count": 2,
-            "artifacts": [{"name": f"{kind}-{self.tested}"} for kind in ("openapi", "coverage")],
-        }
-        self.assertEqual((25, 2, self.tested, 11), self.check_evidence(responses))
-        responses[f"git/commits/{self.revision}"]["parents"][0]["sha"] = self.pr_head
-        with self.assertRaisesRegex(ValueError, "mesma base"):
+        with self.assertRaisesRegex(ValueError, "precisa registrar o SHA"):
             self.check_evidence(responses)
 
     def test_skipped_quality_gate_cannot_be_replaced_with_an_older_result(self):
