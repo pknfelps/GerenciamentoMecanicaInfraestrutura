@@ -7,18 +7,6 @@ on:
         description: Deployment environment (hom or prd)
         required: true
         type: string
-      revision:
-        description: Full SHA of the service commit tested by CI
-        required: true
-        type: string
-      ci_run_id:
-        description: ID of the approved CI run for manual deploys. Push deploys resolve their own CI run.
-        type: string
-        default: ""
-      ci_run_attempt:
-        description: Approved attempt of the CI run
-        type: number
-        default: 1
       ecr_repository:
         description: ECR repository name (mecanica/<component>)
         required: true
@@ -50,10 +38,6 @@ on:
         description: GitHub Environment variable containing the AWS deploy role ARN
         type: string
         default: AWS_ROLE_ARN
-      image_digest:
-        description: Published digest to reapply using the original CI run and attempt
-        type: string
-        default: ""
       environment_lock:
         description: JSON receipt of the environment lock held by the coordinating operation
         type: string
@@ -78,10 +62,9 @@ defaults:
     shell: bash
 
 env:
-  REVISION: ${{ inputs.revision }}
+  REVISION: ${{ github.sha }}
   DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
   ECR_REPOSITORY: ${{ inputs.ecr_repository }}
-  REQUESTED_DIGEST: ${{ inputs.image_digest }}
   NAMESPACE: ${{ inputs.namespace }}
   DEPLOYMENT: ${{ inputs.deployment }}
   CONTAINER: ${{ inputs.container }}
@@ -92,25 +75,25 @@ env:
 
 jobs:
   evidence:
-    name: Verify the service CI
+    name: Verify the approved PR CI
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read
+      pull-requests: read
     outputs:
       ci_url: ${{ steps.ci.outputs.url }}
       ci_run_id: ${{ steps.ci.outputs.run_id }}
       ci_run_attempt: ${{ steps.ci.outputs.attempt }}
+      ci_tested_sha: ${{ steps.ci.outputs.tested_sha }}
+      ci_pull_request: ${{ steps.ci.outputs.pull_request }}
       coverage_url: ${{ steps.coverage.outputs.url }}
       coverage: ${{ steps.coverage.outputs.coverage }}
       passed_tests: ${{ steps.coverage.outputs.passed_tests }}
       openapi_artifact_id: ${{ steps.openapi.outputs.id }}
     steps:
       - name: Check target environment and inputs
-        env:
-          CI_RUN_ID: ${{ inputs.ci_run_id }}
-          CI_ATTEMPT: ${{ inputs.ci_run_attempt }}
         run: |
           case "$DEPLOY_ENVIRONMENT:$GITHUB_REF" in
             hom:refs/heads/develop|prd:refs/heads/main) ;;
@@ -118,23 +101,14 @@ jobs:
           esac
           [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
           case "$GITHUB_EVENT_NAME" in
-            push) [[ "$REVISION" == "$GITHUB_SHA" && -z "$CI_RUN_ID" && -z "$REQUESTED_DIGEST" ]] ;;
-            workflow_dispatch) [[ "$CI_RUN_ID" =~ ^[1-9][0-9]*$ && "$CI_ATTEMPT" =~ ^[1-9][0-9]*$ ]] ;;
+            push|workflow_dispatch) ;;
             *) echo '::error::Use push or workflow_dispatch.'; exit 1 ;;
           esac
           [[ "$ECR_REPOSITORY" =~ ^mecanica/[a-z0-9]+([._-][a-z0-9]+)*$ ]]
-          [[ -z "$REQUESTED_DIGEST" || "$REQUESTED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           [[ "$OPENAPI_COMPONENT" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
           for name in "$NAMESPACE" "$DEPLOYMENT" "$CONTAINER"; do
             [[ "$name" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]
           done
-
-      - name: Check out the target branch history
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
 
       - name: Check out deploy tools from this workflow revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -144,20 +118,15 @@ jobs:
           path: .deploy-infrastructure
           persist-credentials: false
 
-      - name: Require successful CI for this exact commit
+      - name: Verify approved PR CI covers the integrated content
         id: ci
         env:
           GH_TOKEN: ${{ github.token }}
-          CI_RUN_ID: ${{ inputs.ci_run_id }}
-          CI_ATTEMPT: ${{ inputs.ci_run_attempt }}
         run: |
-          git merge-base --is-ancestor "$REVISION" "$GITHUB_SHA" || {
-            echo '::error::The selected commit does not belong to the target branch history.'
-            exit 1
-          }
           approved="$(python3 .deploy-infrastructure/operations/service_deploy.py evidence)"
-          read -r run_id attempt <<< "$approved"
-          printf 'run_id=%s\nattempt=%s\n' "$run_id" "$attempt" >> "$GITHUB_OUTPUT"
+          read -r run_id attempt tested_sha pull_request <<< "$approved"
+          printf 'run_id=%s\nattempt=%s\ntested_sha=%s\npull_request=%s\n' \
+            "$run_id" "$attempt" "$tested_sha" "$pull_request" >> "$GITHUB_OUTPUT"
           printf 'url=%s/%s/actions/runs/%s/attempts/%s\n' \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run_id" "$attempt" >> "$GITHUB_OUTPUT"
 
@@ -166,9 +135,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RUN_ID: ${{ steps.ci.outputs.run_id }}
+          CI_TESTED_SHA: ${{ steps.ci.outputs.tested_sha }}
         run: |
           artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/artifacts" \
-            -f name="openapi-$REVISION" --method GET \
+            -f name="openapi-$CI_TESTED_SHA" --method GET \
             --jq '.artifacts[] | select(.expired == false) | .id')"
           [[ -z "$artifact" || "$artifact" =~ ^[1-9][0-9]*$ ]]
           printf 'id=%s\n' "$artifact" >> "$GITHUB_OUTPUT"
@@ -178,9 +148,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RUN_ID: ${{ steps.ci.outputs.run_id }}
+          CI_TESTED_SHA: ${{ steps.ci.outputs.tested_sha }}
         run: |
           artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/artifacts" \
-            -f name="coverage-$REVISION" --method GET \
+            -f name="coverage-$CI_TESTED_SHA" --method GET \
             --jq '.artifacts[] | select(.expired == false) | .id')"
           [[ -z "$artifact" || "$artifact" =~ ^[1-9][0-9]*$ ]]
           printf 'id=%s\n' "$artifact" >> "$GITHUB_OUTPUT"
@@ -201,9 +172,10 @@ jobs:
         env:
           ARTIFACT_ID: ${{ steps.artifact.outputs.id }}
           CI_RUN_ID: ${{ steps.ci.outputs.run_id }}
+          CI_TESTED_SHA: ${{ steps.ci.outputs.tested_sha }}
         run: |
           summary="$RUNNER_TEMP/approved-coverage/summary.md"
-          grep -Fx -- "- Commit testado \`$REVISION\`" "$summary"
+          grep -Fx -- "- Commit testado \`$CI_TESTED_SHA\`" "$summary"
           grep -Fx -- '**Aprovado**' "$summary"
           tests="$(sed -nE 's/^- Testes aprovados ([1-9][0-9]*)$/\1/p' "$summary")"
           coverage="$(sed -nE 's/^- Linhas cobertas [0-9]+ de [1-9][0-9]* \(([0-9]+\.[0-9]{2})%\)$/\1/p' "$summary")"
@@ -233,6 +205,8 @@ jobs:
       DOCKERFILE: ${{ inputs.dockerfile }}
       BUILD_CONTEXT: ${{ inputs.docker_context }}
       CI_URL: ${{ needs.evidence.outputs.ci_url }}
+      CI_TESTED_SHA: ${{ needs.evidence.outputs.ci_tested_sha }}
+      CI_PULL_REQUEST: ${{ needs.evidence.outputs.ci_pull_request }}
       COVERAGE_URL: ${{ needs.evidence.outputs.coverage_url }}
       COVERAGE: ${{ needs.evidence.outputs.coverage }}
       PASSED_TESTS: ${{ needs.evidence.outputs.passed_tests }}
@@ -240,7 +214,7 @@ jobs:
       - name: Check out the approved service commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.revision }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Check out deploy tools from this workflow revision
@@ -277,14 +251,13 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/approved-openapi
 
-      - name: Confirm the automatic deploy still targets the branch tip
-        if: github.event_name == 'push'
+      - name: Confirm the deploy still targets the branch tip
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tip="$(gh api "repos/$GITHUB_REPOSITORY/branches/$GITHUB_REF_NAME" --jq '.commit.sha')"
           if [[ "$tip" != "$REVISION" ]]; then
-            echo '::error::A newer commit superseded this automatic deploy.'
+            echo '::error::A newer commit superseded this deploy.'
             exit 1
           fi
 
@@ -357,10 +330,6 @@ jobs:
             digest="$(jq -er 'select((.images | length) == 1 and (.failures | length) == 0) | .images[0].imageId.imageDigest' <<< "$lookup")"
             [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
           fi
-          if [[ -n "$REQUESTED_DIGEST" && "$digest" != "$REQUESTED_DIGEST" ]]; then
-            echo '::error::The digest does not match the immutable tag for the selected SHA and CI attempt.'
-            exit 1
-          fi
           printf 'repository=%s\ntag=%s\nexisting_digest=%s\n' "$repository" "$tag" "$digest" >> "$GITHUB_OUTPUT"
 
       - name: Log in to ECR
@@ -380,9 +349,9 @@ jobs:
           file: ${{ steps.paths.outputs.dockerfile }}
           platforms: linux/amd64
           push: true
-          build-args: SOURCE_REVISION_ID=${{ inputs.revision }}
+          build-args: SOURCE_REVISION_ID=${{ github.sha }}
           labels: |
-            org.opencontainers.image.revision=${{ inputs.revision }}
+            org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             mecanica.ci.run=${{ needs.evidence.outputs.ci_url }}
             mecanica.ci.line-coverage=${{ needs.evidence.outputs.coverage }}
@@ -402,8 +371,8 @@ jobs:
           test "$actual" = "$EXPECTED_DIGEST"
           printf 'digest=%s\nuri=%s@%s\n' "$actual" "$REPOSITORY_URI" "$actual" >> "$GITHUB_OUTPUT"
           {
-            printf '### Image publication\n\n- Commit `%s`\n- [CI attempt](%s)\n- SonarQube Cloud Quality Gate passed\n- Image `%s@%s`\n' \
-              "$REVISION" "$CI_URL" "$REPOSITORY_URI" "$actual"
+            printf '### Image publication\n\n- Integrated commit `%s`\n- Tested merge `%s`\n- [CI of PR #%s](%s)\n- SonarQube Cloud Quality Gate passed\n- Image `%s@%s`\n' \
+              "$REVISION" "$CI_TESTED_SHA" "$CI_PULL_REQUEST" "$CI_URL" "$REPOSITORY_URI" "$actual"
             if [[ -n "$COVERAGE_URL" ]]; then
               printf -- '- Tests passed %s\n- [Line coverage %s%%](%s)\n' "$PASSED_TESTS" "$COVERAGE" "$COVERAGE_URL"
             else
@@ -442,11 +411,13 @@ jobs:
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
           jq --arg repository "$GITHUB_REPOSITORY" --arg commit "$REVISION" --arg environment "$DEPLOY_ENVIRONMENT" \
             --arg deployment "$NAMESPACE/$DEPLOYMENT" --arg image "$IMAGE_URI" --arg imageDigest "$IMAGE_DIGEST" \
-            --arg ci "$CI_URL" --arg report "$COVERAGE_URL" --argjson coverage "${COVERAGE:-null}" --argjson tests "${PASSED_TESTS:-null}" \
+            --arg ci "$CI_URL" --arg testedCommit "$CI_TESTED_SHA" --argjson pullRequest "$CI_PULL_REQUEST" \
+            --arg report "$COVERAGE_URL" --argjson coverage "${COVERAGE:-null}" --argjson tests "${PASSED_TESTS:-null}" \
             --arg run "$run_url" --arg reused "$REUSED_DIGEST" --arg operation "$ENVIRONMENT_OPERATION" \
             '. + {repository: $repository, commit: $commit, environment: $environment, deployment: $deployment,
               image: $image, imageDigest: $imageDigest, reusedImage: ($reused != ""),
-              ci: {run: $ci, coverageReport: (if $report == "" then null else $report end), lineCoverage: $coverage, testsPassed: $tests, qualityGate: "passed"},
+              ci: {run: $ci, testedCommit: $testedCommit, pullRequest: $pullRequest,
+                coverageReport: (if $report == "" then null else $report end), lineCoverage: $coverage, testsPassed: $tests, qualityGate: "passed"},
               workflowRun: $run, environmentOperationId: $operation, rollout: "verified"}' <<< "$result" > "$RUNNER_TEMP/service-deploy.json"
           printf '### Verified rollout\n\n- Environment `%s`\n- Deployment `%s/%s` revision `%s`\n- Ready Pods `%s`\n' \
             "$DEPLOY_ENVIRONMENT" "$NAMESPACE" "$DEPLOYMENT" "$deployment_revision" \
@@ -455,7 +426,7 @@ jobs:
       - name: Upload the deploy record
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: deploy-${{ inputs.namespace }}-${{ inputs.environment }}-${{ inputs.revision }}-${{ github.run_attempt }}
+          name: deploy-${{ inputs.namespace }}-${{ inputs.environment }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/service-deploy.json
           if-no-files-found: error
 
