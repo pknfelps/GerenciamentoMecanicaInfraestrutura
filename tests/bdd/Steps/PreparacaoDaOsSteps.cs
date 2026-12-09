@@ -41,12 +41,5 @@ public sealed class AberturaDaOsSteps(OrderScenario scenario)
 public sealed class ConsultaDaOsSteps(OrderScenario scenario)
 {
     [Then("o cliente consulta a mesma OS em {string}")]
-    public async Task ConsultarOrdemAsync(string estado)
-    {
-        var id = scenario.OrderId;
-        var status = await new EffectWait().UntilAsync(id, estado,
-            token => scenario.Gateway.ReadStatusAsync(id, GatewayProfile.Customer, token),
-            current => current == estado, current => current);
-        Assert.That(status, Is.EqualTo(estado));
-    }
+    public Task ConsultarOrdemAsync(string estado) => scenario.WaitForStatusAsync(estado, GatewayProfile.Customer);
 }
