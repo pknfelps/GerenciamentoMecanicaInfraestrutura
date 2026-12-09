@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
-from time import monotonic, sleep
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -43,25 +42,74 @@ def github_get(path):
         return json.load(response)
 
 
-def wait_for_push_ci(get, branch, revision, timeout=1500):
-    filters = urlencode({"branch": branch, "head_sha": revision, "event": "push", "per_page": 1})
-    path = f"actions/workflows/ci.yml/runs?{filters}"
-    deadline = monotonic() + timeout
-    while True:
-        runs = get(path)["workflow_runs"]
-        if runs and runs[0]["status"] == "completed":
-            run = runs[0]
+def find_merged_pr(get, repository, branch, revision):
+    prs = get(f"commits/{revision}/pulls?per_page=100")
+    merged = [
+        pr for pr in prs
+        if pr.get("merged_at") and pr.get("merge_commit_sha") == revision
+        and pr["base"]["ref"] == branch and pr["base"]["repo"]["full_name"] == repository
+        and (pr["head"].get("repo") or {}).get("full_name") == repository
+    ]
+    require(len(merged) == 1, f"A revisão {revision} precisa ser o merge de um PR do repositório em {branch}.")
+    return merged[0]
+
+
+def find_pr_ci(get, head_sha, head_branch):
+    filters = urlencode({"event": "pull_request", "head_sha": head_sha, "per_page": 100})
+    runs = get(f"actions/workflows/ci.yml/runs?{filters}")["workflow_runs"]
+    run = next((item for item in runs if item["head_branch"] == head_branch), None)
+    require(run is not None, f"Nenhuma execução de CI encontrada para o PR com HEAD {head_sha}.")
+    return run["id"], run["run_attempt"]
+
+
+def approved_jobs(get, run_path, head_sha, attempt):
+    jobs = {}
+    # A rerun may contain only the jobs repeated in that attempt.
+    for number in range(attempt, 0, -1):
+        response = get(f"{run_path}/attempts/{number}/jobs?per_page=100")
+        require(response["total_count"] <= len(response["jobs"]), "A CI excedeu 100 jobs por tentativa.")
+        for job in response["jobs"]:
+            name = job["name"].rsplit(" / ", 1)[-1]
+            if name in REQUIRED_JOBS and name not in jobs:
+                require(
+                    job["status"] == "completed" and job["conclusion"] == "success" and job["head_sha"] == head_sha,
+                    f"Job {name} sem aprovação para o HEAD do PR.",
+                )
+                jobs[name] = job
+        if jobs.keys() == REQUIRED_JOBS:
+            return jobs
+    raise ValueError(f"Jobs obrigatórios ausentes: {', '.join(sorted(REQUIRED_JOBS - jobs.keys()))}.")
+
+
+def tested_merge(get, run_path, pr_number, openapi_job):
+    for step in openapi_job.get("steps", []):
+        match = re.fullmatch(r"Generate and validate OpenAPI for PR #([1-9][0-9]*) at ([0-9a-f]{40})", step["name"])
+        if match:
             require(
-                run["conclusion"] == "success",
-                f"A CI {run['id']} da revisão {revision} terminou com resultado {run['conclusion']}.",
+                int(match[1]) == pr_number and step["conclusion"] == "success",
+                f"O contrato OpenAPI não foi validado para o PR #{pr_number}.",
             )
-            return run["id"], run["run_attempt"]
-        remaining = deadline - monotonic()
-        require(remaining > 0, f"A CI de {branch} para a revisão {revision} não concluiu no prazo.")
-        sleep(min(15, remaining))
+            return match[2], False
+
+    # Older PR runs expose the tested merge SHA in their two artifact names.
+    response = get(f"{run_path}/artifacts?per_page=100")
+    require(response["total_count"] <= len(response["artifacts"]), "A CI excedeu 100 artefatos.")
+    names = {artifact["name"] for artifact in response["artifacts"]}
+    shas = [
+        name.removeprefix("openapi-") for name in names
+        if re.fullmatch(r"openapi-[0-9a-f]{40}", name)
+        and f"coverage-{name.removeprefix('openapi-')}" in names
+    ]
+    require(len(shas) == 1, "Os artefatos da CI precisam identificar um único merge testado.")
+    return shas[0], True
 
 
-def check_ci(get, repository, revision, run_id, attempt):
+def check_ci(get, repository, branch, revision, run_id=None, attempt=1):
+    pr = find_merged_pr(get, repository, branch, revision)
+    head_sha = pr["head"]["sha"]
+    head_branch = pr["head"]["ref"]
+    if run_id is None:
+        run_id, attempt = find_pr_ci(get, head_sha, head_branch)
     run_path = f"actions/runs/{run_id}"
     run = get(f"{run_path}/attempts/{attempt}")
     require(
@@ -69,11 +117,10 @@ def check_ci(get, repository, revision, run_id, attempt):
         and run["status"] == "completed" and run["conclusion"] == "success"
         and run["repository"]["full_name"] == repository
         and run["head_repository"]["full_name"] == repository
-        and run["head_sha"] == revision
-        and run["head_branch"] in ("develop", "main")
-        and run["event"] in ("push", "workflow_dispatch")
+        and run["head_sha"] == head_sha and run["head_branch"] == head_branch
+        and run["event"] == "pull_request"
         and run["path"].split("@", 1)[0] == CI_WORKFLOW,
-        "A execução precisa ser a CI aprovada do mesmo repositório e SHA em develop ou main.",
+        f"A execução precisa ser a CI aprovada do PR #{pr['number']}.",
     )
     require(
         any(
@@ -84,23 +131,26 @@ def check_ci(get, repository, revision, run_id, attempt):
         "A CI precisa usar o workflow reutilizável de Infraestrutura fixado por SHA.",
     )
 
-    # A GitHub rerun may contain only the jobs that were repeated in that attempt.
-    pending = REQUIRED_JOBS.copy()
-    for number in range(attempt, 0, -1):
-        response = get(f"{run_path}/attempts/{number}/jobs?per_page=100")
-        require(response["total_count"] <= len(response["jobs"]), "A CI excedeu 100 jobs por tentativa.")
-        found = pending.intersection(job["name"].rsplit(" / ", 1)[-1] for job in response["jobs"])
-        for job in response["jobs"]:
-            name = job["name"].rsplit(" / ", 1)[-1]
-            if name in found:
-                require(
-                    job["status"] == "completed" and job["conclusion"] == "success" and job["head_sha"] == revision,
-                    f"Job {name} sem aprovação para o SHA solicitado.",
-                )
-        pending.difference_update(found)
-        if not pending:
-            return
-    raise ValueError(f"Jobs obrigatórios ausentes: {', '.join(sorted(pending))}.")
+    jobs = approved_jobs(get, run_path, head_sha, attempt)
+    tested_sha, legacy_run = tested_merge(get, run_path, pr["number"], jobs["Public OpenAPI"])
+    tested = get(f"git/commits/{tested_sha}")
+    integrated = get(f"git/commits/{revision}")
+    parents = [parent["sha"] for parent in tested["parents"]]
+    require(
+        len(parents) == 2 and parents[1] == head_sha,
+        "O merge testado precisa incluir o HEAD do PR.",
+    )
+    if legacy_run:
+        require(
+            parents[0] == integrated["parents"][0]["sha"],
+            "A CI antiga precisa ter testado o PR sobre a mesma base usada no merge final.",
+        )
+    require(
+        tested["tree"]["sha"] == integrated["tree"]["sha"],
+        f"O conteúdo de {revision} difere do merge testado {tested_sha}. "
+        "Integre um PR aprovado sobre a base atualizada antes de implantar.",
+    )
+    return run_id, attempt, tested_sha, pr["number"]
 
 
 def render_overlay(overlay, deployment, container, namespace, revision, image, output):
@@ -188,12 +238,10 @@ def main():
     revision = env["REVISION"]
 
     if args.command == "evidence":
-        if env["GITHUB_EVENT_NAME"] == "push":
-            run_id, attempt = wait_for_push_ci(github_get, env["GITHUB_REF_NAME"], revision)
-        else:
-            run_id, attempt = int(env["CI_RUN_ID"]), int(env["CI_ATTEMPT"])
-        check_ci(github_get, env["GITHUB_REPOSITORY"], revision, run_id, attempt)
-        print(f"{run_id} {attempt}")
+        run_id = int(env["CI_RUN_ID"]) if env["CI_RUN_ID"] else None
+        evidence = check_ci(github_get, env["GITHUB_REPOSITORY"], env["GITHUB_REF_NAME"],
+                            revision, run_id, int(env["CI_ATTEMPT"]))
+        print(*evidence)
         return
 
     deployment = env["DEPLOYMENT"]

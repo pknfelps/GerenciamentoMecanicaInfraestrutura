@@ -1,9 +1,8 @@
 from copy import deepcopy
 import unittest
-from unittest.mock import Mock, call, patch
 
 from service_deploy import (
-    DEPLOYMENT_REVISION, REQUIRED_JOBS, REUSABLE_CI, SOURCE_REVISION, check_ci, check_rollout, wait_for_push_ci,
+    DEPLOYMENT_REVISION, REQUIRED_JOBS, REUSABLE_CI, SOURCE_REVISION, check_ci, check_rollout,
 )
 
 
@@ -12,73 +11,116 @@ class ServiceDeployTests(unittest.TestCase):
     revision = "a" * 40
     image = "registry/mecanica/atendimento@sha256:" + "b" * 64
 
+    tested = "d" * 40
+    pr_head = "e" * 40
+    base = "f" * 40
+    tree = "1" * 40
+    head_branch = "feature/req-09-rede-interna-eks"
+    run_path = "actions/runs/25"
+    attempt_path = f"{run_path}/attempts/2"
+    jobs_path = f"{attempt_path}/jobs?per_page=100"
+    pr_path = f"commits/{revision}/pulls?per_page=100"
+    search_path = f"actions/workflows/ci.yml/runs?event=pull_request&head_sha={pr_head}&per_page=100"
+
     def ci_responses(self):
         workflow_sha = "c" * 40
+        pr = {
+            "number": 11, "merged_at": "2026-12-09T01:35:23Z", "merge_commit_sha": self.revision,
+            "base": {"ref": "develop", "repo": {"full_name": self.repository}},
+            "head": {"ref": self.head_branch, "sha": self.pr_head, "repo": {"full_name": self.repository}},
+        }
         run = {
             "id": 25, "run_attempt": 2, "status": "completed", "conclusion": "success",
             "repository": {"full_name": self.repository}, "head_repository": {"full_name": self.repository},
-            "head_sha": self.revision, "head_branch": "develop", "event": "push", "path": ".github/workflows/ci.yml@develop",
+            "head_sha": self.pr_head, "head_branch": self.head_branch, "event": "pull_request",
+            "path": ".github/workflows/ci.yml",
             "referenced_workflows": [{"path": f"{REUSABLE_CI}@{workflow_sha}", "sha": workflow_sha}],
         }
         jobs = [
-            {"name": f"CI / {name}", "status": "completed", "conclusion": "success", "head_sha": self.revision}
+            {"name": f"CI / {name}", "status": "completed", "conclusion": "success", "head_sha": self.pr_head}
             for name in sorted(REQUIRED_JOBS) if name != "SonarQube Cloud"
         ]
+        openapi = next(job for job in jobs if job["name"].endswith(" / Public OpenAPI"))
+        openapi["steps"] = [{
+            "name": f"Generate and validate OpenAPI for PR #11 at {self.tested}",
+            "conclusion": "success",
+        }]
         sonar = {"name": "CI / .NET quality / SonarQube Cloud", "status": "completed", "conclusion": "success",
-                 "head_sha": self.revision}
+                 "head_sha": self.pr_head}
+        commits = {"tree": {"sha": self.tree}, "parents": [{"sha": self.base}, {"sha": self.pr_head}]}
         return {
-            "actions/runs/25/attempts/2": run,
-            "actions/runs/25/attempts/2/jobs?per_page=100": {"total_count": 1, "jobs": [sonar]},
-            "actions/runs/25/attempts/1/jobs?per_page=100": {"total_count": len(jobs), "jobs": jobs},
+            self.pr_path: [pr],
+            self.search_path: {"workflow_runs": [run]},
+            self.attempt_path: run,
+            self.jobs_path: {"total_count": 1, "jobs": [sonar]},
+            f"{self.run_path}/attempts/1/jobs?per_page=100": {"total_count": len(jobs), "jobs": jobs},
+            f"git/commits/{self.tested}": deepcopy(commits),
+            f"git/commits/{self.revision}": deepcopy(commits),
         }
 
-    def test_rerun_can_use_successful_jobs_from_the_original_attempt(self):
-        check_ci(self.ci_responses().__getitem__, self.repository, self.revision, 25, 2)
+    def check_evidence(self, responses, run_id=25, attempt=2):
+        return check_ci(responses.__getitem__, self.repository, "develop", self.revision, run_id, attempt)
 
-    def test_success_from_other_revision_or_pull_request_is_rejected(self):
-        for field, value in (("head_sha", "d" * 40), ("event", "pull_request"), ("referenced_workflows", [])):
+    def test_rerun_can_use_successful_jobs_from_the_original_attempt(self):
+        self.assertEqual((25, 2, self.tested, 11), self.check_evidence(self.ci_responses()))
+
+    def test_automatic_deploy_selects_the_approved_pr_ci(self):
+        self.assertEqual((25, 2, self.tested, 11), self.check_evidence(self.ci_responses(), run_id=None))
+
+    def test_integration_without_matching_merged_pr_is_rejected(self):
+        for field, value in (("merged_at", None), ("merge_commit_sha", self.tested)):
             with self.subTest(field=field):
                 responses = self.ci_responses()
-                responses["actions/runs/25/attempts/2"][field] = value
+                responses[self.pr_path][0][field] = value
+                with self.assertRaisesRegex(ValueError, "merge de um PR"):
+                    self.check_evidence(responses)
+
+    def test_ci_requires_a_pull_request_run_for_the_merged_pr_head(self):
+        for field, value in (("head_sha", self.tested), ("event", "push"), ("referenced_workflows", [])):
+            with self.subTest(field=field):
+                responses = self.ci_responses()
+                responses[self.attempt_path][field] = value
                 with self.assertRaises(ValueError):
-                    check_ci(responses.__getitem__, self.repository, self.revision, 25, 2)
+                    self.check_evidence(responses)
+
+    def test_artifact_step_must_belong_to_the_same_pr(self):
+        responses = self.ci_responses()
+        jobs = responses[f"{self.run_path}/attempts/1/jobs?per_page=100"]["jobs"]
+        openapi = next(job for job in jobs if job["name"].endswith(" / Public OpenAPI"))
+        openapi["steps"][0]["name"] = f"Generate and validate OpenAPI for PR #99 at {self.tested}"
+        with self.assertRaisesRegex(ValueError, "PR #11"):
+            self.check_evidence(responses)
+
+    def test_integrated_tree_must_match_the_tested_merge(self):
+        responses = self.ci_responses()
+        responses[f"git/commits/{self.revision}"]["tree"]["sha"] = self.base
+        with self.assertRaisesRegex(ValueError, "difere do merge testado"):
+            self.check_evidence(responses)
+
+    def test_legacy_ci_reuses_artifact_names_for_the_same_merge_base(self):
+        responses = self.ci_responses()
+        jobs = responses[f"{self.run_path}/attempts/1/jobs?per_page=100"]["jobs"]
+        openapi = next(job for job in jobs if job["name"].endswith(" / Public OpenAPI"))
+        del openapi["steps"]
+        responses[f"{self.run_path}/artifacts?per_page=100"] = {
+            "total_count": 2,
+            "artifacts": [{"name": f"{kind}-{self.tested}"} for kind in ("openapi", "coverage")],
+        }
+        self.assertEqual((25, 2, self.tested, 11), self.check_evidence(responses))
+        responses[f"git/commits/{self.revision}"]["parents"][0]["sha"] = self.pr_head
+        with self.assertRaisesRegex(ValueError, "mesma base"):
+            self.check_evidence(responses)
 
     def test_skipped_quality_gate_cannot_be_replaced_with_an_older_result(self):
         responses = self.ci_responses()
-        second = responses["actions/runs/25/attempts/2/jobs?per_page=100"]
-        first = responses["actions/runs/25/attempts/1/jobs?per_page=100"]
+        second = responses[self.jobs_path]
+        first = responses[f"{self.run_path}/attempts/1/jobs?per_page=100"]
         first["jobs"].append(deepcopy(second["jobs"][0]))
         first["total_count"] += 1
         second["jobs"][0]["conclusion"] = "skipped"
         with self.assertRaisesRegex(ValueError, "SonarQube Cloud"):
-            check_ci(responses.__getitem__, self.repository, self.revision, 25, 2)
+            self.check_evidence(responses)
 
-    def test_automatic_deploy_waits_for_push_ci_for_the_exact_branch_and_revision(self):
-        run = self.ci_responses()["actions/runs/25/attempts/2"]
-        get = Mock(side_effect=[
-            {"workflow_runs": []},
-            {"workflow_runs": [{**run, "status": "in_progress", "conclusion": None}]},
-            {"workflow_runs": [run]},
-        ])
-        path = f"actions/workflows/ci.yml/runs?branch=develop&head_sha={self.revision}&event=push&per_page=1"
-        with patch("service_deploy.sleep") as sleep:
-            self.assertEqual((25, 2), wait_for_push_ci(get, "develop", self.revision))
-        self.assertEqual(get.call_args_list, [call(path)] * 3)
-        self.assertEqual(sleep.call_args_list, [call(15)] * 2)
-
-    def test_automatic_deploy_stops_on_failed_ci(self):
-        run = self.ci_responses()["actions/runs/25/attempts/2"]
-        get = Mock(return_value={"workflow_runs": [{**run, "conclusion": "failure"}]})
-        with self.assertRaisesRegex(ValueError, "terminou com resultado failure"):
-            wait_for_push_ci(get, "develop", self.revision)
-        get.assert_called_once()
-
-    def test_automatic_deploy_stops_waiting_when_ci_never_appears(self):
-        get = Mock(return_value={"workflow_runs": []})
-        with patch("service_deploy.monotonic", side_effect=[0, 1500]):
-            with self.assertRaisesRegex(ValueError, "não concluiu no prazo"):
-                wait_for_push_ci(get, "main", self.revision)
-        get.assert_called_once()
 
     def rollout_resources(self):
         template = {

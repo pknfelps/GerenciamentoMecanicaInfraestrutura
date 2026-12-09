@@ -8,11 +8,11 @@ on:
         required: true
         type: string
       revision:
-        description: Full SHA of the service commit tested by CI
+        description: Full SHA of the integrated service commit
         required: true
         type: string
       ci_run_id:
-        description: ID of the approved CI run for manual deploys. Push deploys resolve their own CI run.
+        description: Approved pull request CI run ID for manual deploys
         type: string
         default: ""
       ci_run_attempt:
@@ -94,14 +94,17 @@ jobs:
   evidence:
     name: Verify the service CI
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read
+      pull-requests: read
     outputs:
       ci_url: ${{ steps.ci.outputs.url }}
       ci_run_id: ${{ steps.ci.outputs.run_id }}
       ci_run_attempt: ${{ steps.ci.outputs.attempt }}
+      ci_tested_sha: ${{ steps.ci.outputs.tested_sha }}
+      ci_pull_request: ${{ steps.ci.outputs.pull_request }}
       coverage_url: ${{ steps.coverage.outputs.url }}
       coverage: ${{ steps.coverage.outputs.coverage }}
       passed_tests: ${{ steps.coverage.outputs.passed_tests }}
@@ -144,7 +147,7 @@ jobs:
           path: .deploy-infrastructure
           persist-credentials: false
 
-      - name: Require successful CI for this exact commit
+      - name: Verify approved PR CI covers the integrated content
         id: ci
         env:
           GH_TOKEN: ${{ github.token }}
@@ -156,8 +159,9 @@ jobs:
             exit 1
           }
           approved="$(python3 .deploy-infrastructure/operations/service_deploy.py evidence)"
-          read -r run_id attempt <<< "$approved"
-          printf 'run_id=%s\nattempt=%s\n' "$run_id" "$attempt" >> "$GITHUB_OUTPUT"
+          read -r run_id attempt tested_sha pull_request <<< "$approved"
+          printf 'run_id=%s\nattempt=%s\ntested_sha=%s\npull_request=%s\n' \
+            "$run_id" "$attempt" "$tested_sha" "$pull_request" >> "$GITHUB_OUTPUT"
           printf 'url=%s/%s/actions/runs/%s/attempts/%s\n' \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run_id" "$attempt" >> "$GITHUB_OUTPUT"
 
@@ -166,9 +170,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RUN_ID: ${{ steps.ci.outputs.run_id }}
+          CI_TESTED_SHA: ${{ steps.ci.outputs.tested_sha }}
         run: |
           artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/artifacts" \
-            -f name="openapi-$REVISION" --method GET \
+            -f name="openapi-$CI_TESTED_SHA" --method GET \
             --jq '.artifacts[] | select(.expired == false) | .id')"
           [[ -z "$artifact" || "$artifact" =~ ^[1-9][0-9]*$ ]]
           printf 'id=%s\n' "$artifact" >> "$GITHUB_OUTPUT"
@@ -178,9 +183,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RUN_ID: ${{ steps.ci.outputs.run_id }}
+          CI_TESTED_SHA: ${{ steps.ci.outputs.tested_sha }}
         run: |
           artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/artifacts" \
-            -f name="coverage-$REVISION" --method GET \
+            -f name="coverage-$CI_TESTED_SHA" --method GET \
             --jq '.artifacts[] | select(.expired == false) | .id')"
           [[ -z "$artifact" || "$artifact" =~ ^[1-9][0-9]*$ ]]
           printf 'id=%s\n' "$artifact" >> "$GITHUB_OUTPUT"
@@ -201,9 +207,10 @@ jobs:
         env:
           ARTIFACT_ID: ${{ steps.artifact.outputs.id }}
           CI_RUN_ID: ${{ steps.ci.outputs.run_id }}
+          CI_TESTED_SHA: ${{ steps.ci.outputs.tested_sha }}
         run: |
           summary="$RUNNER_TEMP/approved-coverage/summary.md"
-          grep -Fx -- "- Commit testado \`$REVISION\`" "$summary"
+          grep -Fx -- "- Commit testado \`$CI_TESTED_SHA\`" "$summary"
           grep -Fx -- '**Aprovado**' "$summary"
           tests="$(sed -nE 's/^- Testes aprovados ([1-9][0-9]*)$/\1/p' "$summary")"
           coverage="$(sed -nE 's/^- Linhas cobertas [0-9]+ de [1-9][0-9]* \(([0-9]+\.[0-9]{2})%\)$/\1/p' "$summary")"
@@ -233,6 +240,8 @@ jobs:
       DOCKERFILE: ${{ inputs.dockerfile }}
       BUILD_CONTEXT: ${{ inputs.docker_context }}
       CI_URL: ${{ needs.evidence.outputs.ci_url }}
+      CI_TESTED_SHA: ${{ needs.evidence.outputs.ci_tested_sha }}
+      CI_PULL_REQUEST: ${{ needs.evidence.outputs.ci_pull_request }}
       COVERAGE_URL: ${{ needs.evidence.outputs.coverage_url }}
       COVERAGE: ${{ needs.evidence.outputs.coverage }}
       PASSED_TESTS: ${{ needs.evidence.outputs.passed_tests }}
@@ -402,8 +411,8 @@ jobs:
           test "$actual" = "$EXPECTED_DIGEST"
           printf 'digest=%s\nuri=%s@%s\n' "$actual" "$REPOSITORY_URI" "$actual" >> "$GITHUB_OUTPUT"
           {
-            printf '### Image publication\n\n- Commit `%s`\n- [CI attempt](%s)\n- SonarQube Cloud Quality Gate passed\n- Image `%s@%s`\n' \
-              "$REVISION" "$CI_URL" "$REPOSITORY_URI" "$actual"
+            printf '### Image publication\n\n- Integrated commit `%s`\n- Tested merge `%s`\n- [CI of PR #%s](%s)\n- SonarQube Cloud Quality Gate passed\n- Image `%s@%s`\n' \
+              "$REVISION" "$CI_TESTED_SHA" "$CI_PULL_REQUEST" "$CI_URL" "$REPOSITORY_URI" "$actual"
             if [[ -n "$COVERAGE_URL" ]]; then
               printf -- '- Tests passed %s\n- [Line coverage %s%%](%s)\n' "$PASSED_TESTS" "$COVERAGE" "$COVERAGE_URL"
             else
@@ -442,11 +451,13 @@ jobs:
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
           jq --arg repository "$GITHUB_REPOSITORY" --arg commit "$REVISION" --arg environment "$DEPLOY_ENVIRONMENT" \
             --arg deployment "$NAMESPACE/$DEPLOYMENT" --arg image "$IMAGE_URI" --arg imageDigest "$IMAGE_DIGEST" \
-            --arg ci "$CI_URL" --arg report "$COVERAGE_URL" --argjson coverage "${COVERAGE:-null}" --argjson tests "${PASSED_TESTS:-null}" \
+            --arg ci "$CI_URL" --arg testedCommit "$CI_TESTED_SHA" --argjson pullRequest "$CI_PULL_REQUEST" \
+            --arg report "$COVERAGE_URL" --argjson coverage "${COVERAGE:-null}" --argjson tests "${PASSED_TESTS:-null}" \
             --arg run "$run_url" --arg reused "$REUSED_DIGEST" --arg operation "$ENVIRONMENT_OPERATION" \
             '. + {repository: $repository, commit: $commit, environment: $environment, deployment: $deployment,
               image: $image, imageDigest: $imageDigest, reusedImage: ($reused != ""),
-              ci: {run: $ci, coverageReport: (if $report == "" then null else $report end), lineCoverage: $coverage, testsPassed: $tests, qualityGate: "passed"},
+              ci: {run: $ci, testedCommit: $testedCommit, pullRequest: $pullRequest,
+                coverageReport: (if $report == "" then null else $report end), lineCoverage: $coverage, testsPassed: $tests, qualityGate: "passed"},
               workflowRun: $run, environmentOperationId: $operation, rollout: "verified"}' <<< "$result" > "$RUNNER_TEMP/service-deploy.json"
           printf '### Verified rollout\n\n- Environment `%s`\n- Deployment `%s/%s` revision `%s`\n- Ready Pods `%s`\n' \
             "$DEPLOY_ENVIRONMENT" "$NAMESPACE" "$DEPLOYMENT" "$deployment_revision" \
