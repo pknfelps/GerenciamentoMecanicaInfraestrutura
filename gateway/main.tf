@@ -66,7 +66,10 @@ resource "aws_api_gateway_rest_api" "gateway" {
     }
     precondition {
       condition = !local.phase4 ? true : (
-        toset(keys(var.component_revisions)) == toset(keys(local.route_map)) &&
+        (
+          toset(keys(var.component_revisions)) == toset(keys(local.route_map)) ||
+          (var.environment == "hom" && toset(keys(var.component_revisions)) == local.pilot_components)
+        ) &&
         try(var.component_revisions.auth == var.auth_commit, false) &&
         alltrue([for component, contract in local.api_contracts :
           toset([for route in local.api_operations : "${upper(route.method)} ${route.backend_path}" if route.component == component]) ==
@@ -81,7 +84,7 @@ resource "aws_api_gateway_rest_api" "gateway" {
         ]) &&
         length(local.route_map.auth.routes) == length(local.auth_routes)
       )
-      error_message = "Selecione as seis revisoes e use somente as operacoes e a seguranca declaradas no mapa publico."
+      error_message = "Selecione as revisoes do mapa completo ou, em Hom, as do piloto. Use somente as operacoes e a seguranca declaradas no mapa."
     }
     precondition {
       condition = (

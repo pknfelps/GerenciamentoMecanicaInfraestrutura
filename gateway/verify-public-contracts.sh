@@ -12,7 +12,8 @@ if jq -e 'has("serviceRevisions")' "$release" > /dev/null; then
   jq -ce --arg auth "$auth_revision" '.serviceRevisions | select(type == "object" and .auth == $auth)' \
     "$release" > "$revisions"
   python3 ../operations/openapi_contract.py download-release \
-    --revisions "$revisions" --directory "$destination" --map-revision "$map_revision"
+    --revisions "$revisions" --directory "$destination" --map-revision "$map_revision" \
+    --environment "${TARGET_ENVIRONMENT:?Supply the Gateway environment}"
 else
   python3 ../operations/openapi_contract.py download --component auth --revision "$auth_revision" \
     --directory "$destination/auth" --map-revision "$map_revision"

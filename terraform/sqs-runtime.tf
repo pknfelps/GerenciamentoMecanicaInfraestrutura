@@ -76,7 +76,11 @@ resource "aws_eks_pod_identity_association" "sqs_runtime" {
   namespace       = each.key
   service_account = each.key
   role_arn        = each.value.arn
-  depends_on      = [aws_eks_addon.pod_identity_agent, aws_iam_role_policy.sqs_runtime]
+  depends_on = [
+    aws_eks_addon.pod_identity_agent,
+    aws_iam_role_policy.business_runtime_secrets,
+    aws_iam_role_policy.sqs_runtime
+  ]
 }
 
 output "sqs_runtime" {

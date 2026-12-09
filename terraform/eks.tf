@@ -28,6 +28,11 @@ resource "aws_eks_node_group" "main" {
   instance_types  = var.node_instance_types
   capacity_type   = var.node_capacity_type
 
+  launch_template {
+    id      = aws_launch_template.workload_nodes.id
+    version = tostring(aws_launch_template.workload_nodes.latest_version)
+  }
+
   scaling_config {
     min_size     = var.node_min_size
     desired_size = var.node_desired_size
@@ -38,6 +43,9 @@ resource "aws_eks_node_group" "main" {
     aws_iam_role_policy_attachment.eks_worker_node_policy,
     aws_iam_role_policy_attachment.eks_ecr_pull_only_policy,
     aws_iam_role_policy_attachment.eks_cni_policy,
+    aws_security_group_rule.cluster_api_from_nodes,
+    aws_security_group_rule.node_https_from_control_plane,
+    aws_security_group_rule.node_egress,
     aws_route_table_association.workload,
     aws_vpc_endpoint.s3
   ]

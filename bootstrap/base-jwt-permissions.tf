@@ -2,7 +2,7 @@
 locals {
   pod_identity_runtime_role_arns = {
     for environment in local.environments : environment => [
-      for component in ["api", "os", "catalogo-estoque", "pagamento", "compositor"] :
+      for component in ["api", "atendimento", "os", "catalogo-estoque", "pagamento", "compositor"] :
       "arn:aws:iam::${var.aws_account_id}:role/${var.project_name}-${environment}-${component}-runtime"
     ]
   }

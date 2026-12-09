@@ -133,7 +133,8 @@ def main():
     parser.add_argument("--component")
     parser.add_argument("--revision")
     parser.add_argument("--repository", help="Expected caller repository when running service CI or deploy")
-    parser.add_argument("--revisions", type=Path, help="JSON object with the deployed SHA of every mapped component")
+    parser.add_argument("--revisions", type=Path, help="JSON object with the deployed SHAs for the full release or Hom pilot")
+    parser.add_argument("--environment", choices=("hom", "prd"), help="Deployment environment when selecting the pilot")
     parser.add_argument("--directory", required=True, type=Path)
     parser.add_argument("--map-revision", required=True)
     parser.add_argument("--bucket", default="mecanica-artifacts-121754142617-us-east-1")
@@ -145,8 +146,11 @@ def main():
     validate_route_map(route_map)
     if args.command == "download-release":
         targets = read_json(args.revisions)
-        if targets.keys() != route_map.keys():
-            raise ValueError("The release must select exactly one revision for every mapped component.")
+        pilot = {component for component, entry in route_map.items() if entry.get("homPilot")}
+        if not isinstance(targets, dict) or (
+            targets.keys() != route_map.keys() and not (args.environment == "hom" and targets.keys() == pilot)
+        ):
+            raise ValueError("The release must contain the full route map or its Hom pilot.")
     else:
         targets = {args.component: args.revision}
 

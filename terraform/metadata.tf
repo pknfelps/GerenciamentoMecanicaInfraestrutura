@@ -17,13 +17,13 @@ locals {
     "cluster-arn"               = aws_eks_cluster.main.arn
     "namespace"                 = "default"
     "init-namespace"            = "database-init"
-    "api-security-group-id"     = aws_eks_cluster.main.vpc_config[0].cluster_security_group_id
+    "api-security-group-id"     = aws_security_group.workload_nodes.id
     "auth-security-group-id"    = aws_security_group.auth.id
     "email-security-group-id"   = aws_security_group.email.id
     "smtp-host"                 = aws_lb.api.dns_name
     "smtp-port"                 = tostring(aws_lb_listener.smtp.port)
     "gateway-security-group-id" = aws_security_group.gateway.id
-    "init-security-group-id"    = aws_eks_cluster.main.vpc_config[0].cluster_security_group_id
+    "init-security-group-id"    = aws_security_group.workload_nodes.id
     "api-service-name"          = "svc-gerenciamento-api"
     "api-service-port"          = "80"
     "nlb-listener-protocol"     = aws_lb_listener.api.protocol

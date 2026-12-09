@@ -1,8 +1,12 @@
 locals {
   phase4    = length(var.component_revisions) > 0
   route_map = jsondecode(file("${path.module}/../config/public-routes.json"))
+  pilot_components = toset([
+    for component, entry in local.route_map : component if try(entry.homPilot, false)
+  ])
   listener_ports = {
-    for component, entry in local.route_map : component => entry.listenerPort if component != "auth"
+    for component, entry in local.route_map :
+    component => entry.listenerPort if component != "auth" && contains(keys(var.component_revisions), component)
   }
   api_contract_files = local.phase4 ? {
     for component in keys(local.listener_ports) : component => "${var.component_contracts_directory}/${component}/openapi.json"

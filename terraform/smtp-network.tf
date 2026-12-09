@@ -18,7 +18,7 @@ resource "aws_security_group_rule" "smtp_from_nlb" {
   from_port                = local.smtp_node_port
   to_port                  = local.smtp_node_port
   protocol                 = "tcp"
-  security_group_id        = aws_eks_cluster.main.vpc_config[0].cluster_security_group_id
+  security_group_id        = aws_security_group.workload_nodes.id
   source_security_group_id = aws_security_group.nlb.id
   description              = "SMTP4dev aceita o NLB do proprio ambiente"
 }

@@ -45,7 +45,7 @@ variable "auth_contract_file" {
 }
 
 variable "component_revisions" {
-  description = "SHAs dos seis contratos publicos da Fase 4. Vazio usa a API monolitica."
+  description = "SHAs do mapa completo da Fase 4 ou do piloto de Hom. Vazio usa a API monolitica."
   type        = map(string)
   default     = {}
   validation {
