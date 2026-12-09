@@ -1,7 +1,10 @@
 from copy import deepcopy
 import unittest
+from unittest.mock import Mock, call, patch
 
-from service_deploy import DEPLOYMENT_REVISION, REQUIRED_JOBS, REUSABLE_CI, SOURCE_REVISION, check_ci, check_rollout
+from service_deploy import (
+    DEPLOYMENT_REVISION, REQUIRED_JOBS, REUSABLE_CI, SOURCE_REVISION, check_ci, check_rollout, wait_for_push_ci,
+)
 
 
 class ServiceDeployTests(unittest.TestCase):
@@ -49,6 +52,33 @@ class ServiceDeployTests(unittest.TestCase):
         second["jobs"][0]["conclusion"] = "skipped"
         with self.assertRaisesRegex(ValueError, "SonarQube Cloud"):
             check_ci(responses.__getitem__, self.repository, self.revision, 25, 2)
+
+    def test_automatic_deploy_waits_for_push_ci_for_the_exact_branch_and_revision(self):
+        run = self.ci_responses()["actions/runs/25/attempts/2"]
+        get = Mock(side_effect=[
+            {"workflow_runs": []},
+            {"workflow_runs": [{**run, "status": "in_progress", "conclusion": None}]},
+            {"workflow_runs": [run]},
+        ])
+        path = f"actions/workflows/ci.yml/runs?branch=develop&head_sha={self.revision}&event=push&per_page=1"
+        with patch("service_deploy.sleep") as sleep:
+            self.assertEqual((25, 2), wait_for_push_ci(get, "develop", self.revision))
+        self.assertEqual(get.call_args_list, [call(path)] * 3)
+        self.assertEqual(sleep.call_args_list, [call(15)] * 2)
+
+    def test_automatic_deploy_stops_on_failed_ci(self):
+        run = self.ci_responses()["actions/runs/25/attempts/2"]
+        get = Mock(return_value={"workflow_runs": [{**run, "conclusion": "failure"}]})
+        with self.assertRaisesRegex(ValueError, "terminou com resultado failure"):
+            wait_for_push_ci(get, "develop", self.revision)
+        get.assert_called_once()
+
+    def test_automatic_deploy_stops_waiting_when_ci_never_appears(self):
+        get = Mock(return_value={"workflow_runs": []})
+        with patch("service_deploy.monotonic", side_effect=[0, 1500]):
+            with self.assertRaisesRegex(ValueError, "não concluiu no prazo"):
+                wait_for_push_ci(get, "main", self.revision)
+        get.assert_called_once()
 
     def rollout_resources(self):
         template = {

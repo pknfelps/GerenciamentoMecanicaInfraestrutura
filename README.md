@@ -143,6 +143,14 @@ O [workflow de deploy](.github/workflows/reusable-service-deploy.yml) recebe o S
 
 O workflow aceita `develop` para `hom` e `main` para `prd`. A revisão deve pertencer à branch de destino. Use uma execução de `.github/workflows/ci.yml` por `push` ou disparo manual, com as verificações da CI reutilizável aprovadas para o SHA exato e o artefato `coverage-<sha>` disponível na primeira publicação. Cada ambiente fornece `AWS_REGION` e `AWS_ROLE_ARN`. Um workload que usa outra variável de role no mesmo repositório pode informar `aws_role_variable`. A role precisa publicar e consultar o repositório ECR imutável do serviço, descrever o cluster EKS e aplicar e verificar recursos no namespace do serviço.
 
+As entradas ficam em `deploy.yml` nos quatro repositórios de serviço e em `deploy-compositor.yml` no repositório de OS. O Compositor usa `COMPOSITOR_AWS_ROLE_ARN` e sua própria imagem e namespace. Os dois workflows do repositório de OS entram na mesma fila de deploy para o ambiente da branch.
+
+O automático depende das variáveis de repositório `DEPLOY_AUTO_HOM` e `DEPLOY_AUTO_PRD`. Cada uma habilita somente o ambiente correspondente quando estiver com valor `true`. Variável ausente ou com valor `false` mantém o automático desativado para aquele ambiente e a CI segue rodando. Quando habilitado, o deploy aguarda a CI de push do próprio commit e verifica se o SHA ainda é a ponta da branch antes de autenticar na AWS.
+
+No disparo manual, selecione a branch do ambiente e forneça `environment`, `revision`, `ci_run_id` e a tentativa de CI, cujo padrão é `1`. O coordenador pode enviar `environment_lock` para que o deploy use o recibo da operação em andamento.
+
+O botão **Run workflow** usa a definição presente na branch padrão. Confira a disponibilidade da entrada manual ao preparar o primeiro Hom e selecione `develop` como ref do disparo.
+
 A tag imutável `sha-<sha>-ci-<run-id>-<tentativa>` relaciona o digest à evidência original. Para reaplicar, informe o SHA, a execução, a tentativa e `image_digest` do deploy anterior. O workflow confere os checks da tentativa original e a associação no ECR, inclusive depois de expirar o artefato de cobertura. Em seguida, aplica o overlay por digest, verifica o Deployment e os Pods prontos e salva o registro `service-deploy.json` no GitHub Actions.
 
 ### Contratos OpenAPI por revisão
