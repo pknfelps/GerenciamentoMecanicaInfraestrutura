@@ -67,6 +67,32 @@ variables {
   }
 }
 
+run "base_can_launch_workload_nodes_with_owned_template" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for env, policy in aws_iam_policy.base_node_launch :
+      length(policy.policy) <= 6144 &&
+      aws_iam_role_policy_attachment.base_node_launch[env].role == aws_iam_role.pipeline["${env}-base"].name &&
+      length([
+        for statement in jsondecode(policy.policy).Statement : statement
+        if statement.Action == "ec2:RunInstances" &&
+        statement.Condition.ArnLike["ec2:LaunchTemplate"] == "arn:aws:ec2:us-east-1:121754142617:launch-template/*"
+      ]) == 3 &&
+      one([
+        for statement in jsondecode(policy.policy).Statement : statement
+        if statement.Sid == "UseOwnWorkloadNodeTemplateAndSecurityGroup"
+      ]).Condition.StringEquals["aws:ResourceTag/Name"] == "mecanica-${env}-eks-workload-nodes" &&
+      one([
+        for statement in jsondecode(policy.policy).Statement : statement
+        if statement.Sid == "UseOwnWorkloadSubnets"
+      ]).Condition.StringLike["aws:ResourceTag/Name"] == "mecanica-${env}-workload-*"
+    ])
+    error_message = "A role da base deve lançar nós apenas com o template e a rede de workloads do próprio ambiente."
+  }
+}
+
 run "workload_repositories_and_roles" {
   command = plan
 
