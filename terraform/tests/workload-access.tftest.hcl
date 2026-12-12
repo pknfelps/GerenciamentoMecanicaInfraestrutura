@@ -379,6 +379,18 @@ run "workload_ingress_keeps_each_hop_on_its_own_port" {
   }
 
   assert {
+    condition = length([
+      for rule in aws_security_group_rule.node_https_from_control_plane : rule
+      if rule.type == "ingress" && rule.protocol == "tcp"
+      && rule.from_port == 10251 && rule.to_port == 10251
+      && rule.source_security_group_id == aws_eks_cluster.main.vpc_config[0].cluster_security_group_id
+      && rule.security_group_id == aws_security_group.workload_nodes.id
+      && try(length(rule.cidr_blocks), 0) == 0 && try(length(rule.ipv6_cidr_blocks), 0) == 0
+    ]) == 1 && !contains(keys(aws_security_group_rule.node_internal_tcp), "10251")
+    error_message = "A API do Metrics Server deve receber TCP 10251 apenas do security group do plano de controle."
+  }
+
+  assert {
     condition = (
       aws_launch_template.workload_nodes.vpc_security_group_ids == toset([aws_security_group.workload_nodes.id])
       && alltrue([for rule in aws_security_group_rule.node_internal_tcp : rule.to_port < 30000])
