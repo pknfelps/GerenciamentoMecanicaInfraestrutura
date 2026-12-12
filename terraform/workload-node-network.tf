@@ -27,7 +27,8 @@ resource "aws_security_group_rule" "cluster_api_from_nodes" {
 }
 
 resource "aws_security_group_rule" "node_https_from_control_plane" {
-  for_each                 = toset(["443", "10250"])
+  # The EKS Metrics Server add-on serves its aggregated API on 10251.
+  for_each                 = toset(["443", "10250", "10251"])
   type                     = "ingress"
   from_port                = tonumber(each.key)
   to_port                  = tonumber(each.key)
