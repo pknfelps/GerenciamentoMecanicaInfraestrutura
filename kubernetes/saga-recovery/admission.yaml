@@ -131,6 +131,40 @@ spec:
          variables.args[variables.dll ? 3 : 2] != '00000000-0000-0000-0000-000000000000')
       message: Use a retomada de outbox ou, em Pagamento, uma ação autorizada de notificação, cobrança ou compensação.
 ---
+# Exclude the init Job before resolving the Deployment parameter.
+# Keep the reserved name unavailable to the recovery identity.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: mecanica-saga-recovery-init-guard
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["jobs"]
+        resourceNames: ["postgresql-init"]
+        scope: Namespaced
+  validations:
+    - expression: "!('mecanica:saga-recovery' in request.userInfo.?groups.orValue([]))"
+      message: A identidade de recuperação da Saga não pode criar o Job de inicialização PostgreSQL.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: mecanica-saga-recovery-init-guard
+spec:
+  policyName: mecanica-saga-recovery-init-guard
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [os, catalogo-estoque]
+---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
@@ -145,6 +179,13 @@ spec:
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: os
+    excludeResourceRules:
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["jobs"]
+        resourceNames: ["postgresql-init"]
+        scope: Namespaced
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -160,6 +201,13 @@ spec:
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: catalogo-estoque
+    excludeResourceRules:
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["jobs"]
+        resourceNames: ["postgresql-init"]
+        scope: Namespaced
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
