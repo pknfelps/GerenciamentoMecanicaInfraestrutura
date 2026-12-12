@@ -38,6 +38,10 @@ on:
         description: GitHub Environment variable containing the AWS deploy role ARN
         type: string
         default: AWS_ROLE_ARN
+      initialize_postgresql:
+        description: Initialize the owning service's PostgreSQL schema before rollout
+        type: boolean
+        default: false
       environment_lock:
         description: JSON receipt of the environment lock held by the coordinating operation
         type: string
@@ -385,6 +389,13 @@ jobs:
         with:
           version: v1.36.0
 
+      - name: Configure Kubernetes access
+        run: aws eks update-kubeconfig --name "mecanica-$DEPLOY_ENVIRONMENT-eks" --kubeconfig "$KUBECONFIG"
+
+      - name: Initialize the service PostgreSQL schema
+        if: inputs.initialize_postgresql
+        run: python3 "$RUNNER_TEMP/deploy-infrastructure/operations/service_database.py"
+
       - name: Render and apply the digest-pinned overlay
         env:
           OVERLAY: ${{ steps.paths.outputs.overlay }}
@@ -392,7 +403,6 @@ jobs:
           RENDERED_OVERLAY: ${{ runner.temp }}/service-overlay.yaml
         run: |
           python3 "$RUNNER_TEMP/deploy-infrastructure/operations/service_deploy.py" render
-          aws eks update-kubeconfig --name "mecanica-$DEPLOY_ENVIRONMENT-eks" --kubeconfig "$KUBECONFIG"
           kubectl --namespace "$NAMESPACE" apply --dry-run=server --filename "$RENDERED_OVERLAY"
           kubectl --namespace "$NAMESPACE" apply --filename "$RENDERED_OVERLAY"
 

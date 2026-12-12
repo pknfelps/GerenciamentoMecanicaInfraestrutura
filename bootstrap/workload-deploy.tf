@@ -160,6 +160,27 @@ resource "aws_iam_role_policy" "workload_deploy" {
   })
 }
 
+resource "aws_iam_role_policy" "workload_postgresql" {
+  for_each = {
+    for key, workload in local.workload_deployments : key => workload
+    if contains(["atendimento", "os", "catalogo-estoque"], workload.component)
+  }
+  name = "read-own-postgresql-credentials"
+  role = aws_iam_role.workload_deploy[each.key].name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = "secretsmanager:GetSecretValue"
+      Resource = [
+        for suffix in ["", "-init"] :
+        "arn:aws:secretsmanager:${var.aws_region}:${var.aws_account_id}:secret:/mecanica/${each.value.environment}/database/${each.value.component}${suffix}-??????"
+      ]
+    }]
+  })
+}
+
 output "workload_deployments" {
   description = "Referências persistentes e variáveis dos Environments para os cinco workloads da Fase 4."
   value = {

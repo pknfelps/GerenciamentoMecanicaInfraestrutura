@@ -164,6 +164,20 @@ run "workload_repositories_and_roles" {
     ])
     error_message = "Cada role deve consultar o próprio cluster e publicar somente sua imagem e seus contratos no S3."
   }
+
+  assert {
+    condition = toset(keys(aws_iam_role_policy.workload_postgresql)) == toset([
+      "hom-atendimento", "hom-os", "hom-catalogo-estoque", "prd-atendimento", "prd-os", "prd-catalogo-estoque",
+      ]) && alltrue([
+      for key, policy in aws_iam_role_policy.workload_postgresql :
+      jsondecode(policy.policy).Statement[0].Action == "secretsmanager:GetSecretValue"
+      && toset(jsondecode(policy.policy).Statement[0].Resource) == toset([
+        "arn:aws:secretsmanager:us-east-1:121754142617:secret:/mecanica/${local.workload_deployments[key].environment}/database/${local.workload_deployments[key].component}-??????",
+        "arn:aws:secretsmanager:us-east-1:121754142617:secret:/mecanica/${local.workload_deployments[key].environment}/database/${local.workload_deployments[key].component}-init-??????",
+      ])
+    ])
+    error_message = "A role de deploy PostgreSQL só pode ler as duas credenciais do próprio serviço e ambiente."
+  }
 }
 
 run "base_workload_eks_access" {
