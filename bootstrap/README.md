@@ -52,7 +52,7 @@ O bootstrap mantém cinco repositórios ECR imutáveis em `mecanica/<componente>
 
 Após aplicar o plano aprovado, `terraform output -json workload_deployments` fornece a URI e o nome ECR, os buckets persistentes e as variáveis dos Environments `hom` e `prd`. A role usa a branch `develop` em Hom e `main` em Prd. O OIDC verifica os IDs do proprietário e do repositório e exige o workflow reutilizável `reusable-service-deploy.yml` de Infraestrutura.
 
-Os chamadores no repositório de OS usam `name: Deploy OS` e `name: Deploy Compositor`. O Compositor informa `aws_role_variable: COMPOSITOR_AWS_ROLE_ARN` ao workflow reutilizável. As roles publicam somente no próprio ECR e no prefixo de OpenAPI do componente, com escrita condicional. Cada role descreve somente o cluster do seu ambiente. O acesso ao namespace é associado na base EKS.
+Os chamadores no repositório de OS usam `name: Deploy OS` e `name: Deploy Compositor`. O Compositor informa `aws_role_variable: COMPOSITOR_AWS_ROLE_ARN` ao workflow reutilizável. As roles publicam somente no próprio ECR e no prefixo de OpenAPI do componente, com escrita condicional. Cada role descreve somente o cluster do seu ambiente. Os deploys de Atendimento, OS e Catálogo e Estoque leem também seus próprios Secrets PostgreSQL de inicialização e aplicação para executar o Job anterior ao rollout. O acesso ao namespace é associado na base EKS.
 
 A policy de bootstrap da role da base permite administrar as entradas EKS dessas roles no cluster do mesmo ambiente. Ela restringe a associação à `AmazonEKSEditPolicy` no namespace correspondente a cada componente.
 
