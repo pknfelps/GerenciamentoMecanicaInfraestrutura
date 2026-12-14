@@ -93,7 +93,7 @@ def queue_attributes(url, *names):
     return sqs("get-queue-attributes", "--queue-url", url, "--attribute-names", *names)["Attributes"]
 
 
-def prepare_queues():
+def prepare_queues(include_email=False):
     if aws("sts", "get-caller-identity")["Account"] != ACCOUNT:
         raise RuntimeError("O endpoint não retornou a conta local do AWS Emulator.")
     if sqs("list-queues").get("QueueUrls"):
@@ -105,7 +105,7 @@ def prepare_queues():
 
     queues = {}
     for key, queue in routing["queues"].items():
-        if not queue["saga"]:
+        if not queue["saga"] and not (include_email and key == "email"):
             continue
 
         name = "mecanica-local-" + queue["name_suffix"]
@@ -252,6 +252,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     up = commands.add_parser("up", help="Recria o emulador e inicia as filas vazias.")
     up.add_argument("--smoke", action="store_true", help="Testa envio, recebimento, DLQ e redrive.")
+    up.add_argument("--include-email", action="store_true", help="Inclui a fila operacional de e-mail e sua DLQ.")
     commands.add_parser("down", help="Encerra o perfil e descarta as filas locais.")
     args = parser.parse_args()
 
@@ -267,7 +268,7 @@ def main():
     try:
         compose("up", "-d", "--no-build", "--force-recreate")
         wait_until_ready()
-        profile = prepare_queues()
+        profile = prepare_queues(include_email=args.include_email)
         if args.smoke:
             smoke(profile)
         MANIFEST.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")

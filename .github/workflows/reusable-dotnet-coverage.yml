@@ -75,7 +75,7 @@ jobs:
         if: inputs.saga_sqs
         working-directory: .ci-infrastructure
         run: |
-          python3 local/saga/sqs.py up
+          python3 local/saga/sqs.py up --include-email
           echo "SAGA_SQS_TEST_MANIFEST=$PWD/.aws-emulator/saga/endpoints.json" >> "$GITHUB_ENV"
       - name: Run tests and collect coverage
         id: collect
