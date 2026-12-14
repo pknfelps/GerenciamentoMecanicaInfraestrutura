@@ -1,0 +1,74 @@
+name: Verify environment removal
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      stage:
+        required: true
+        type: string
+      infrastructure_revision:
+        required: true
+        type: string
+      check_id:
+        required: true
+        type: string
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: pknfelps/GerenciamentoMecanicaInfraestrutura
+          ref: ${{ inputs.infrastructure_revision }}
+          persist-credentials: false
+      - name: Check environment and tool revision
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          TOOLS_REVISION: ${{ inputs.infrastructure_revision }}
+        run: |
+          set -euo pipefail
+          [[ "$TOOLS_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$TOOLS_REVISION"
+          case "$TARGET_ENVIRONMENT:$GITHUB_REF" in
+            hom:refs/heads/develop|prd:refs/heads/main) ;;
+            *) exit 1 ;;
+          esac
+      - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
+        with:
+          version: v1.36.0
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-removal-check-github
+          allowed-account-ids: '121754142617'
+          role-session-name: removal-check-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify the required removal
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          REMOVAL_STAGE: ${{ inputs.stage }}
+        run: python3 -B operations/environment_removal.py check --environment "$TARGET_ENVIRONMENT" --stage "$REMOVAL_STAGE" --report "$RUNNER_TEMP/removal.json"
+      - name: Record an unavailable verification
+        if: always()
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          REMOVAL_STAGE: ${{ inputs.stage }}
+        run: |
+          if [ ! -s "$RUNNER_TEMP/removal.json" ]; then
+            python3 -c 'import json,os,pathlib; pathlib.Path(os.environ["RUNNER_TEMP"],"removal.json").write_text(json.dumps({"environment":os.environ["TARGET_ENVIRONMENT"],"stage":os.environ["REMOVAL_STAGE"],"result":"blocked","observations":[{"resource":"verification-startup","state":"unknown","reason":"CredentialsToolsOrExecutionUnavailable"}]}))'
+            echo 'Verificacao indisponivel; etapa bloqueada. Consulte o erro de credenciais/ferramentas desta execucao.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: removal-${{ inputs.stage }}-${{ inputs.check_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/removal.json
+          if-no-files-found: ignore
+          retention-days: 7

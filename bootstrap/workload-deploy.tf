@@ -91,10 +91,13 @@ resource "aws_iam_role" "workload_deploy" {
             "repo:${local.workload_github_owner}/${each.value.repository}:environment:${each.value.environment}",
           ]
           }, each.value.workflow_name == null ? {} : {
-          "token.actions.githubusercontent.com:workflow" = each.value.workflow_name
+          "token.actions.githubusercontent.com:workflow" = [each.value.workflow_name, replace(each.value.workflow_name, "Deploy", "Destroy")]
         })
         StringLike = {
-          "token.actions.githubusercontent.com:job_workflow_ref" = "${local.workload_github_owner}/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-deploy.yml@*"
+          "token.actions.githubusercontent.com:job_workflow_ref" = [
+            "${local.workload_github_owner}/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-deploy.yml@*",
+            "${local.workload_github_owner}/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-destroy.yml@*"
+          ]
         }
       }
     }]

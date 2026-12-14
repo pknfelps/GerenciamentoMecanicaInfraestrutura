@@ -122,7 +122,10 @@ run "workload_repositories_and_roles" {
       jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:repository_owner_id"] == "114608389"
       && jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:repository_id"] == local.workload_deployments[key].repository_id
       && jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:ref"] == (startswith(key, "hom-") ? "refs/heads/develop" : "refs/heads/main")
-      && jsondecode(role.assume_role_policy).Statement[0].Condition.StringLike["token.actions.githubusercontent.com:job_workflow_ref"] == "pknfelps/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-deploy.yml@*"
+      && toset(jsondecode(role.assume_role_policy).Statement[0].Condition.StringLike["token.actions.githubusercontent.com:job_workflow_ref"]) == toset([
+        "pknfelps/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-deploy.yml@*",
+        "pknfelps/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-destroy.yml@*"
+      ])
       && alltrue([
         for subject in jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] :
         endswith(subject, ":environment:${local.workload_deployments[key].environment}") && !strcontains(subject, "*")
@@ -134,8 +137,8 @@ run "workload_repositories_and_roles" {
   assert {
     condition = alltrue([
       for environment in ["hom", "prd"] :
-      jsondecode(aws_iam_role.workload_deploy["${environment}-os"].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:workflow"] == "Deploy OS"
-      && jsondecode(aws_iam_role.workload_deploy["${environment}-compositor"].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:workflow"] == "Deploy Compositor"
+      toset(jsondecode(aws_iam_role.workload_deploy["${environment}-os"].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:workflow"]) == toset(["Deploy OS", "Destroy OS"])
+      && toset(jsondecode(aws_iam_role.workload_deploy["${environment}-compositor"].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:workflow"]) == toset(["Deploy Compositor", "Destroy Compositor"])
     ])
     error_message = "Os dois workloads no repositório de OS devem assumir roles com claims de workflow distintos."
   }

@@ -1,0 +1,239 @@
+name: Destroy service resources
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      component:
+        required: true
+        type: string
+      phase:
+        required: true
+        type: string
+      infrastructure_revision:
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: eks-deploy-mecanica/${{ inputs.component }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+env:
+  TARGET_ENVIRONMENT: ${{ inputs.environment }}
+  COMPONENT: ${{ inputs.component }}
+  PHASE: ${{ inputs.phase }}
+  TOOLS_REVISION: ${{ inputs.infrastructure_revision }}
+  AWS_REGION: us-east-1
+  AWS_PAGER: ''
+  TF_INPUT: 'false'
+  TF_IN_AUTOMATION: 'true'
+  TF_WORKSPACE: default
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: pknfelps/GerenciamentoMecanicaInfraestrutura
+          ref: ${{ inputs.infrastructure_revision }}
+          persist-credentials: false
+      - name: Validate owner, phase and revision
+        run: |
+          set -euo pipefail
+          [[ "$TOOLS_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$TOOLS_REVISION"
+          python3 -B operations/service_destroy.py select --component "$COMPONENT" --phase "$PHASE" --environment "$TARGET_ENVIRONMENT"
+
+  dependencies:
+    needs: select
+    uses: ./.github/workflows/reusable-removal-check.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment }}
+      stage: ${{ inputs.phase == 'workload' && 'gateway-removed' || 'consumers-removed' }}
+      infrastructure_revision: ${{ inputs.infrastructure_revision }}
+      check_id: ${{ format('{0}-{1}-before', inputs.component, inputs.phase) }}
+
+  workload:
+    if: inputs.phase == 'workload'
+    needs: dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: pknfelps/GerenciamentoMecanicaInfraestrutura
+          ref: ${{ inputs.infrastructure_revision }}
+          path: .removal-tools
+          persist-credentials: false
+      - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
+        with:
+          version: v1.36.0
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-${{ inputs.component }}-github
+          allowed-account-ids: '121754142617'
+          role-session-name: workload-destroy-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Configure the owner's cluster access
+        id: cluster
+        run: python3 -B .removal-tools/operations/service_destroy.py connect --component "$COMPONENT" --phase "$PHASE" --environment "$TARGET_ENVIRONMENT"
+      - name: Remove and confirm the owner's workload
+        if: steps.cluster.outputs.cluster_present == 'true'
+        run: |
+          set -euo pipefail
+          python3 -B .removal-tools/operations/service_destroy.py remove --component "$COMPONENT" --phase "$PHASE" --environment "$TARGET_ENVIRONMENT" > "$RUNNER_TEMP/workload-removal.json"
+          cat "$RUNNER_TEMP/workload-removal.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Record authoritative absence of the cluster
+        if: steps.cluster.outputs.cluster_present == 'false'
+        run: |
+          printf '{"result":"removed","reason":"ClusterNotFound"}\n' > "$RUNNER_TEMP/workload-removal.json"
+          cat "$RUNNER_TEMP/workload-removal.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: workload-removal-${{ inputs.component }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workload-removal.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  plan:
+    if: inputs.phase == 'resources'
+    needs: dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      artifact_id: ${{ steps.saved.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: pknfelps/GerenciamentoMecanicaInfraestrutura
+          ref: ${{ inputs.infrastructure_revision }}
+          path: .removal-tools
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.15.9
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-${{ inputs.component }}-github
+          allowed-account-ids: '121754142617'
+          role-session-name: data-plan-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save and verify the owner's destruction plan
+        run: |
+          set -euo pipefail
+          terraform -chdir=terraform init -backend-config="backends/$TARGET_ENVIRONMENT.hcl" -lockfile=readonly
+          terraform -chdir=terraform plan -destroy -var="environment=$TARGET_ENVIRONMENT" -out=tfplan -no-color -lock-timeout=60s
+          terraform -chdir=terraform show -json tfplan > "$RUNNER_TEMP/destroy-plan.json"
+          python3 -B .removal-tools/operations/environment_removal.py plan --environment "$TARGET_ENVIRONMENT" --owner "$COMPONENT" --plan "$RUNNER_TEMP/destroy-plan.json" --report "$RUNNER_TEMP/plan-boundary.json"
+          terraform -chdir=terraform show -no-color tfplan > terraform/tfplan.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: saved
+        with:
+          name: data-destroy-plan-${{ inputs.component }}-${{ github.run_attempt }}
+          path: |
+            terraform/tfplan
+            terraform/tfplan.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  approval:
+    needs: plan
+    runs-on: ubuntu-24.04
+    environment: ${{ format('{0}-approval', inputs.environment) }}
+    permissions: {}
+    steps:
+      - run: echo 'Plano salvo liberado pelo Environment protegido.'
+
+  recheck:
+    needs: approval
+    uses: ./.github/workflows/reusable-removal-check.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment }}
+      stage: consumers-removed
+      infrastructure_revision: ${{ inputs.infrastructure_revision }}
+      check_id: ${{ format('{0}-before-apply', inputs.component) }}
+
+  apply:
+    needs: [plan, recheck]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: pknfelps/GerenciamentoMecanicaInfraestrutura
+          ref: ${{ inputs.infrastructure_revision }}
+          path: .removal-tools
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.15.9
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-${{ inputs.component }}-github
+          allowed-account-ids: '121754142617'
+          role-session-name: data-apply-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.plan.outputs.artifact_id }}
+          path: terraform
+          merge-multiple: true
+      - name: Apply only the approved owner's plan
+        run: |
+          set -euo pipefail
+          terraform -chdir=terraform init -backend-config="backends/$TARGET_ENVIRONMENT.hcl" -lockfile=readonly
+          terraform -chdir=terraform show -json tfplan > "$RUNNER_TEMP/destroy-plan.json"
+          python3 -B .removal-tools/operations/environment_removal.py plan --environment "$TARGET_ENVIRONMENT" --owner "$COMPONENT" --plan "$RUNNER_TEMP/destroy-plan.json" --report "$RUNNER_TEMP/plan-boundary.json"
+          terraform -chdir=terraform apply -no-color -lock-timeout=60s tfplan
+
+  confirm:
+    needs: apply
+    uses: ./.github/workflows/reusable-removal-check.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment }}
+      stage: ${{ format('{0}-removed', inputs.component) }}
+      infrastructure_revision: ${{ inputs.infrastructure_revision }}
+      check_id: ${{ format('{0}-after-apply', inputs.component) }}

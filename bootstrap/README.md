@@ -40,6 +40,8 @@ Base, banco, API, auth, email e Gateway recebem permissões próprias. Alteraç�
 
 A REQ-08-09 restringe novas permissões de invocação do Gateway aos aliases `live` de Auth e Authorizer do próprio ambiente e permite consultar esses dois aliases com `lambda:GetAlias`. A remoção/leitura das permissões antigas de Auth por versão permanece disponível para a migração. Aplique o plano revisado do bootstrap antes da nova publicação de Auth e do próximo `gateway-provision`.
 
+A REQ-09-13 acrescenta a identidade persistente de leitura `mecanica-{ambiente}-removal-check-github`, restrita ao workflow reutilizável de conferência de descarte. A base concede somente leitura nos namespaces previstos. As roles dos workloads mantêm o isolamento de edição; OS, Catálogo e Pagamento recebem exclusão somente das próprias filas/tabelas e acesso ao próprio backend/lock. Aplique o bootstrap antes da base na próxima subida. [Contrato de descarte](../operations/environment-removal.md).
+
 A REQ-03-16 permite à pipeline de Email criar, consultar, atualizar e remover o vínculo SQS somente da EmailFunction do mesmo ambiente. Aplique o plano do bootstrap antes do próximo provisionamento Serverless. A role runtime já possui o consumo da fila operacional; a alteração não concede acesso a filas de outros serviços. `terraform test` valida o escopo dos ARNs e o tamanho da política sem acessar a AWS.
 
 ## Deploy dos workloads da Fase 4
