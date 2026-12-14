@@ -38,6 +38,8 @@ A aplicação usa exclusivamente bootstrap.tfplan após revisão/aprovação. Um
 
 Base, banco, API, auth, email e Gateway recebem permissões próprias. Alterações em IAM necessárias a um novo consumidor devem ser aplicadas antes de seus workflows. As roles runtime continuam disponíveis para a limpeza de ENIs após remover funções.
 
+A REQ-03-16 permite à pipeline de Email criar, consultar, atualizar e remover o vínculo SQS somente da EmailFunction do mesmo ambiente. Aplique o plano do bootstrap antes do próximo provisionamento Serverless. A role runtime já possui o consumo da fila operacional; a alteração não concede acesso a filas de outros serviços. `terraform test` valida o escopo dos ARNs e o tamanho da política sem acessar a AWS.
+
 ## Deploy dos workloads da Fase 4
 
 O bootstrap mantém cinco repositórios ECR imutáveis em `mecanica/<componente>`. Hom e Prd compartilham os repositórios e usam roles diferentes para publicar e implantar. O Kubernetes usa o digest publicado.

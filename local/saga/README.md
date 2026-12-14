@@ -13,6 +13,8 @@ python local/saga/sqs.py down
 
 O comando `up` monta a imagem com o pacote oficial mais recente, espera a inicialização, verifica a conta local `000000000000` e cria as filas. Após os testes, use `down` para remover o contêiner e descartar o estado da execução.
 
+Para validar as notificações operacionais da REQ-03-16, execute `python local/saga/sqs.py up --include-email`. O manifesto passa a incluir `queues.email`, sua DLQ e a rota `SendEmail`, conforme o mesmo mapa versionado. A CI dos serviços usa esse perfil ampliado. Aponte `SAGA_SQS_TEST_MANIFEST` para o caminho absoluto do manifesto e execute as suítes de OS e `EmailFunctionTests` separadamente: ambas usam a mesma fila vazia. Os testes da EmailFunction exercitam SMTP4dev real e cinco falhas de SMTP até a DLQ; simulam o recebimento do evento e a confirmação do poller a partir de `batchItemFailures`. O vínculo gerenciado Lambda/SQS ainda exige validação em Hom.
+
 ## Conectar os serviços
 
 O inicializador grava `.aws-emulator/saga/endpoints.json`. Em `queues`, cada serviço tem a URL e o ARN da fila de entrada e da DLQ. Em `routes`, cada tipo de mensagem da Saga aponta para a URL de destino. Use o mesmo arquivo de configuração para resolver as URLs durante a rodada.

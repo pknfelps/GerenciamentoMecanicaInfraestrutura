@@ -20,6 +20,31 @@ locals {
         ]
       },
       {
+        Sid      = "CreateOperationalEmailMapping"
+        Effect   = "Allow"
+        Action   = ["lambda:CreateEventSourceMapping"]
+        Resource = "*"
+        Condition = {
+          ArnLike = { "lambda:FunctionArn" = [
+            "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-email",
+            "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-email:*"
+          ] }
+          StringEquals = { "aws:RequestedRegion" = var.aws_region }
+        }
+      },
+      {
+        Sid    = "ManageOperationalEmailMapping"
+        Effect = "Allow"
+        Action = [
+          "lambda:GetEventSourceMapping", "lambda:UpdateEventSourceMapping", "lambda:DeleteEventSourceMapping"
+        ]
+        Resource = "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:event-source-mapping:*"
+        Condition = { ArnLike = { "lambda:FunctionArn" = [
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-email",
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-email:*"
+        ] } }
+      },
+      {
         Sid      = "ReadRuntimeRole"
         Effect   = "Allow"
         Action   = ["iam:GetRole"]
