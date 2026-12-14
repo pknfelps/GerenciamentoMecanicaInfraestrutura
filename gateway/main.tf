@@ -39,10 +39,10 @@ resource "aws_api_gateway_rest_api" "gateway" {
         local.auth["openapi-key"] == "contracts/auth/${var.auth_commit}/openapi.json" &&
         local.auth["function-name"] == "${local.name_prefix}-auth" &&
         can(regex("^[1-9][0-9]*$", local.auth_version)) &&
-        local.auth["invocation-arn"] == "arn:aws:lambda:${var.aws_region}:121754142617:function:${local.name_prefix}-auth:${local.auth_version}" &&
+        local.auth["invocation-arn"] == "arn:aws:lambda:${var.aws_region}:121754142617:function:${local.name_prefix}-auth:live" &&
         local.auth["authorizer-arn"] == "arn:aws:lambda:${var.aws_region}:121754142617:function:${local.name_prefix}-jwt-authorizer:live"
       )
-      error_message = "Contratos OpenAPI, versao da AuthFunction e alias live da Authorizer devem corresponder ao ambiente e commit selecionados."
+      error_message = "Contratos OpenAPI e aliases live de Auth e Authorizer devem corresponder ao ambiente e commit selecionados."
     }
     precondition {
       condition = (
@@ -121,7 +121,7 @@ resource "aws_lambda_permission" "auth" {
   statement_id_prefix = "gateway-${each.key}-"
   action              = "lambda:InvokeFunction"
   function_name       = local.auth["function-name"]
-  qualifier           = local.auth_version
+  qualifier           = "live"
   principal           = "apigateway.amazonaws.com"
   source_account      = "121754142617"
   source_arn          = "${aws_api_gateway_rest_api.gateway.execution_arn}/${var.environment}/${each.value.method}${each.value.path}"

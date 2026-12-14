@@ -21,6 +21,10 @@ resource "aws_ssm_parameter" "configuration" {
 output "endpoint" {
   value = aws_api_gateway_stage.gateway.invoke_url
 }
+output "definition_sha256" {
+  description = "Fingerprint das rotas e integracoes; a troca de versao por alias nao altera esta definicao."
+  value       = sha256(jsonencode(local.definition))
+}
 output "configuration" {
   value = local.configuration
 }

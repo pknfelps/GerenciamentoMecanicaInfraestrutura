@@ -87,7 +87,7 @@ override_data {
 override_data {
   target = data.aws_ssm_parameter.auth["invocation-arn"]
   values = {
-    value = "arn:aws:lambda:us-east-1:121754142617:function:mecanica-hom-auth:7"
+    value = "arn:aws:lambda:us-east-1:121754142617:function:mecanica-hom-auth:live"
   }
 }
 
@@ -172,6 +172,16 @@ run "protected_methods_use_the_live_alias" {
   command = plan
 
   assert {
+    condition = alltrue([
+      for path, methods in local.auth_paths : alltrue([
+        for method, operation in methods :
+        endswith(operation["x-amazon-apigateway-integration"].uri, "/functions/arn:aws:lambda:us-east-1:121754142617:function:mecanica-hom-auth:live/invocations")
+      ])
+    ]) && alltrue([for permission in aws_lambda_permission.auth : permission.qualifier == "live"])
+    error_message = "Todas as rotas e permissoes de Auth devem usar o alias live."
+  }
+
+  assert {
     condition = (
       jsonencode(local.definition.paths["/Orders/{path2}/status"].get.security) == jsonencode([{ JwtAuthorizer = [] }]) &&
       alltrue([for method in ["get", "post", "patch", "delete"] :
@@ -227,5 +237,29 @@ run "reject_numeric_authorizer_version" {
     values = { value = "arn:aws:lambda:us-east-1:121754142617:function:mecanica-hom-jwt-authorizer:7" }
   }
 
+  expect_failures = [aws_api_gateway_rest_api.gateway]
+}
+
+run "new_auth_version_preserves_gateway_definition" {
+  command = plan
+  override_data {
+    target = data.aws_ssm_parameter.auth["function-version"]
+    values = { value = "8" }
+  }
+  assert {
+    condition = (
+      output.definition_sha256 == run.protected_methods_use_the_live_alias.definition_sha256 &&
+      alltrue([for permission in aws_lambda_permission.auth : permission.qualifier == "live"])
+    )
+    error_message = "Uma nova versao por alias nao pode mudar as rotas, integracoes ou qualificadores do Gateway."
+  }
+}
+
+run "reject_numeric_auth_version" {
+  command = plan
+  override_data {
+    target = data.aws_ssm_parameter.auth["invocation-arn"]
+    values = { value = "arn:aws:lambda:us-east-1:121754142617:function:mecanica-hom-auth:7" }
+  }
   expect_failures = [aws_api_gateway_rest_api.gateway]
 }

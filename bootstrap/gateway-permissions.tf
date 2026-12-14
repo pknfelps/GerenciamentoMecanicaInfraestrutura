@@ -22,7 +22,7 @@ locals {
           "lambda:AddPermission"
         ],
         "Resource" : [
-          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:*",
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:live",
           "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer:live"
         ],
         "Condition" : {
@@ -30,6 +30,15 @@ locals {
             "lambda:Principal" : "apigateway.amazonaws.com"
           }
         }
+      },
+      {
+        "Sid" : "InspectGatewayAliases",
+        "Effect" : "Allow",
+        "Action" : ["lambda:GetAlias"],
+        "Resource" : [
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:live",
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer:live"
+        ]
       },
       {
         "Sid" : "CreateEnvironmentRestApi",

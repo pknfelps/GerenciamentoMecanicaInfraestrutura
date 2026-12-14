@@ -10,6 +10,9 @@ on:
         default: hom
         type: choice
         options: [hom, prd]
+      gateway_component_revisions:
+        description: 'Opcional: JSON dos SHAs de destinos ja disponiveis para aplicar Gateway apos a base. Vazio provisiona somente a base.'
+        type: string
 
 permissions: {}
 concurrency:
@@ -191,7 +194,7 @@ jobs:
 
   gateway:
     name: Provision Gateway after base
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ inputs.gateway_component_revisions != '' }}
     needs: apply
     uses: ./.github/workflows/gateway-provision.yml
     permissions:
@@ -200,3 +203,4 @@ jobs:
       id-token: write
     with:
       environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+      component_revisions: ${{ inputs.gateway_component_revisions }}
