@@ -1,5 +1,7 @@
 # Saga da ordem de serviço
 
+[Visão geral](README.md) · [Topologia e proprietários](topologia.md) · [Integrações e contratos](integracoes.md) · [SQS local e relatórios](../../local/saga/README.md)
+
 A Saga usa coreografia. OS, Catálogo e Estoque e Pagamento reagem aos eventos de negócio que lhes cabem. Cada produtor grava a alteração local e a mensagem de saída na mesma transação. O consumidor aplica apenas a etapa permitida para o estado e as referências da operação. Essa escolha aproveita o encadeamento já definido entre os serviços e mantém a coordenação perto de quem pode confirmar cada efeito.
 
 As mensagens seguem diretamente para a fila SQS Standard do consumidor, conforme o [mapa de rotas](../../config/sqs-queues.json). As outboxes permitem retomar a publicação depois da confirmação local. As confirmações assíncronas habilitam a próxima etapa quando ela depende de um efeito em outro banco.

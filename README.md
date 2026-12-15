@@ -37,7 +37,7 @@ Hom/develop e Prd/main usam VPC e EKS distintos. Os tfvars atuais declaram um n�
 
 A Saga usa coreografia sobre filas SQS diretas. OS mantém o andamento e o histórico, Catálogo e Estoque confirma os efeitos na reserva, e Pagamento controla a emissão, a decisão e a cobrança. Cada serviço grava sua alteração e o evento de saída no próprio banco. A próxima etapa aguarda a confirmação do serviço responsável, como o consumo da reserva antes da cobrança ou a compensação antes do retorno ao diagnóstico.
 
-[Coreografia, transações locais e diagramas](docs/arquitetura/saga.md) · [Perfil e testes locais](local/saga/README.md)
+[Visão geral e repositórios](docs/arquitetura/README.md) · [Integrações HTTP, Invoke e SQS](docs/arquitetura/integracoes.md) · [Coreografia, transações locais e diagramas](docs/arquitetura/saga.md) · [Guia de SQS local, suítes e resultados](local/saga/README.md)
 
 ## BDD integrado
 
