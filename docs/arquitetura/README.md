@@ -12,6 +12,7 @@ Esta é a visão geral dos quatro microsserviços, do Compositor e das funções
 | [Integrações HTTP, Invoke e SQS](integracoes.md) | Quem chama quem, qual transporte usa e quem publica/consome cada mensagem? |
 | [Saga da ordem de serviço](saga.md) | Como a OS avança, quando aguarda confirmação e como recusa, revisão e compensação preservam a consistência? |
 | [Guia do SQS local](../../local/saga/README.md) | Como preparar o Docker, iniciar filas vazias, executar testes, localizar resultados e encerrar o perfil? |
+| [Modelo de README e checklist de artefatos](../documentacao/README.md) | Como padronizar os quatro READMEs e vincular código, contratos, cobertura e deploy à versão entregue? |
 | [Mapa público](../../config/public-routes.json) e [mapa de mensagens](../../config/sqs-queues.json) | Quais são as rotas, perfis, portas, destinos e parâmetros versionados usados pelas ferramentas? |
 | [Retomada e redrive](../../operations/saga-recovery.md) | Como investigar e retomar outbox, notificações e mensagens sem trocar os identificadores da operação? |
 | [Descarte](../../operations/environment-removal.md) e [trava por ambiente](../../operations/environment-lock.md) | Quais dependências liberam cada etapa e o que deve ser preservado no ciclo do ambiente? |

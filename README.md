@@ -4,7 +4,7 @@ Infraestrutura AWS em Terraform, manifestos Kubernetes, Gateway, SMTP4dev privad
 
 ## Unidades e arquitetura
 
-[Visão geral da Fase 4](docs/arquitetura/README.md) · [Topologia, rede e propriedade dos recursos](docs/arquitetura/topologia.md)
+[Visão geral da Fase 4](docs/arquitetura/README.md) · [Topologia, rede e propriedade dos recursos](docs/arquitetura/topologia.md) · [Modelo de README e checklist dos serviços](docs/documentacao/README.md)
 
 ```mermaid
 flowchart LR
