@@ -78,7 +78,7 @@ kubectl kustomize kubernetes/observability/hom
 kubectl kustomize kubernetes/observability/prd
 ```
 
-Esses comandos validam configuração; não aplicam recursos nem substituem plano AWS. Não há executável de aplicação, Dockerfile, Swagger ou Postman próprios neste repositório. Os Collectors usam imagens/layer oficiais; o contrato HTTP e as coleções pertencem aos repositórios das aplicações.
+Esses comandos validam configuração; não aplicam recursos nem substituem plano AWS. Não há executável de aplicação ou Dockerfile próprio neste repositório. Os Collectors usam imagens/layer oficiais. A [coleção Postman central da Fase 4](postman/README.md) fica em Infraestrutura; os serviços mantêm seus contratos de origem. A publicação do Swagger estático da release pertence à REQ-11-10.
 
 ## Pipelines e operação
 
@@ -199,7 +199,7 @@ Os destroys de hom/prd preservam bootstrap, buckets/artefatos, ECR, IAM, Secrets
 - [Collector Kubernetes](kubernetes/observability)
 - [Dashboards e alertas](observability/newrelic/README.md)
 - [Arquitetura e contratos](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/README.md)
-- [Swagger/Postman da API](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/postman/README.md)
+- [Postman central da Fase 4 e contrato avaliado](postman/README.md)
 - [OpenAPI da autenticação](https://github.com/pknfelps/GerenciamentoMecanicaServerless/blob/develop/contracts/openapi.json)
 
 O endpoint do ambiente é publicado em /mecanica/<ambiente>/gateway/v2/endpoint e no resumo do workflow Gateway. A interface SMTP4dev permanece privada, com acesso por port-forward autenticado em loopback; a caixa é efêmera e não envia mensagens externas.

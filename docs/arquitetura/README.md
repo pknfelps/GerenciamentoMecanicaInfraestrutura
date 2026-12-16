@@ -12,6 +12,7 @@ Esta é a visão geral dos quatro microsserviços, do Compositor e das funções
 | [Integrações HTTP, Invoke e SQS](integracoes.md) | Quem chama quem, qual transporte usa e quem publica/consome cada mensagem? |
 | [Índice dos contratos SQS](integracoes.md#publicação-direta-nas-filas-dos-consumidores) | Qual produtor mantém o schema/exemplo de cada tipo, qual é a versão do formato e quem o consome? |
 | [Saga da ordem de serviço](saga.md) | Como a OS avança, quando aguarda confirmação e como recusa, revisão e compensação preservam a consistência? |
+| [Postman central da Fase 4](../../postman/README.md) | Como preparar a sessão e executar aprovação/pagamento/entrega, recusa e pedido de alteração pelo Gateway? |
 | [Guia do SQS local](../../local/saga/README.md) | Como preparar o Docker, iniciar filas vazias, executar testes, localizar resultados e encerrar o perfil? |
 | [Modelo de README e checklist de artefatos](../documentacao/README.md) | Como padronizar os quatro READMEs e vincular código, contratos, cobertura e deploy à versão entregue? |
 | [Mapa público](../../config/public-routes.json) e [mapa de mensagens](../../config/sqs-queues.json) | Quais são as rotas, perfis, portas, destinos e parâmetros versionados usados pelas ferramentas? |

@@ -1,0 +1,11 @@
+{
+  "name": "mecanica-postman-fase-4",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run.cjs"
+  },
+  "devDependencies": {
+    "newman": "6.2.3"
+  }
+}

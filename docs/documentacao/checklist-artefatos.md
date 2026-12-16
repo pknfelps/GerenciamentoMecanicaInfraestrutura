@@ -62,4 +62,4 @@ O contrato atual da [CI de cobertura](../../.github/workflows/reusable-dotnet-co
 
 As referências apontam para o código dos workflows, não para uma execução consultada nesta tarefa. A revisão reutilizável efetivamente fixada pelo serviço deve ser registrada na entrega. Preservar os relatórios na release resolve a retenção limitada de Actions; um link expirado deve ficar como pendência até existir evidência acessível.
 
-O `postman/` central ainda não existe na revisão conferida; sua migração/publicação pertence à REQ-11-09. O Swagger estático da release depende da REQ-11-10. Os percentuais, releases e deploys não foram inferidos dos arquivos existentes. A aplicação do modelo e o aceite final de cada repositório são tarefas posteriores.
+A [coleção Postman central](../../postman/README.md) existe desde a REQ-11-09, com validação local e snapshot preliminar; o aceite pelo Gateway atual e o vínculo à release continuam pendentes. O Swagger estático da release depende da REQ-11-10. Os percentuais, releases e deploys não foram inferidos dos arquivos existentes. A aplicação do modelo e o aceite final de cada repositório são tarefas posteriores.

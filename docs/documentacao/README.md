@@ -49,6 +49,6 @@ Os artefatos de Actions têm retenção limitada. Ao preparar a entrega, vincule
 
 ## Aplicação e acompanhamento
 
-O modelo e a checklist foram preparados em 15/12/2026 contra os checkouts locais. Os campos de aceite da checklist começam em aberto; os arquivos inventariados são fontes para revisão, não confirmação da release. O `postman/` central e o Swagger de release permanecem nos trabalhos de publicação da REQ-11-09/REQ-11-10; use a pendência explícita enquanto os artefatos não existirem.
+O modelo e a checklist foram preparados em 15/12/2026 contra os checkouts locais. Os campos de aceite da checklist começam em aberto; os arquivos inventariados são fontes para revisão, não confirmação da release. A [coleção Postman central](../../postman/README.md) foi migrada pela REQ-11-09 e validada localmente contra o contrato preliminar de Hom; a execução pelo Gateway atual e o vínculo à release permanecem pendentes. O Swagger de release depende da REQ-11-10; mantenha essa pendência explícita.
 
 Aplicação nos serviços: REQ-11-02 (Atendimento), REQ-11-03 (OS/Compositor), REQ-11-04 (Catálogo e Estoque) e REQ-11-05 (Pagamento). A conferência consolidada dos artefatos da versão entregue fica na REQ-11-11. Complete as verificações locais pertinentes a cada alteração e mantenha no Notion os aceites que dependem da próxima subida de Hom.
