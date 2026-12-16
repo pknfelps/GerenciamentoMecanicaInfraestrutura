@@ -176,7 +176,7 @@ jobs:
           done
 
           kubectl apply -f kubernetes/saga-recovery/rbac.yaml
-      - name: Apply and restart API Collector
+      - name: Apply and restart platform Collector
         run: |
           kubectl apply -k "kubernetes/observability/$TARGET_ENVIRONMENT"
           kubectl rollout restart deployment/otel-collector --namespace observability

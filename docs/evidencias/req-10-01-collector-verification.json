@@ -1,0 +1,53 @@
+{
+  "target": "local-collector-with-mock-kubernetes-and-otlp-destination",
+  "environments": {
+    "hom": {
+      "image": "otel/opentelemetry-collector-contrib:0.161.0",
+      "overlay": "passed",
+      "runtime": "passed",
+      "exported_signal_cases": 30,
+      "services": [
+        "atendimento",
+        "os",
+        "catalogo-estoque",
+        "pagamento",
+        "compositor"
+      ],
+      "native_validation": "passed"
+    },
+    "prd": {
+      "image": "otel/opentelemetry-collector-contrib:0.161.0",
+      "overlay": "passed",
+      "runtime": "passed",
+      "exported_signal_cases": 30,
+      "services": [
+        "atendimento",
+        "os",
+        "catalogo-estoque",
+        "pagamento",
+        "compositor"
+      ],
+      "native_validation": "passed"
+    }
+  },
+  "external_newrelic": "pending",
+  "result": "passed",
+  "operations_suite": {
+    "tests": 74,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "result": "passed"
+  },
+  "tools": {
+    "python": "3.14.6",
+    "PyYAML": "6.0.3",
+    "kubectl": "1.36.1",
+    "kustomize": "5.8.1",
+    "openssl": "3.5.6"
+  },
+  "image_digests": {
+    "collector": "sha256:fd328de2552466ad78385e1b1289c3f2402b1c45f265b252aab1955b42845ac1",
+    "fixture": "sha256:0aecac02dc3d4c5dbb024b753af084cafe41f5416e02193f1ce345d671ec966e"
+  }
+}
