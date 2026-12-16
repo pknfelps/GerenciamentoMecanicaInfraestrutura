@@ -14,7 +14,7 @@ internal static class MercadoPagoWebhook
         ArgumentException.ThrowIfNullOrWhiteSpace(secret);
         var requestId = Guid.NewGuid().ToString("D");
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
-        var manifest = $"id:{resourceId};request-id:{requestId};ts:{timestamp};";
+        var manifest = $"id:{resourceId.ToLowerInvariant()};request-id:{requestId};ts:{timestamp};";
         var signature = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(manifest));
         using var request = new HttpRequestMessage(HttpMethod.Post,
             $"webhooks/mercado-pago?data.id={Uri.EscapeDataString(resourceId)}&type=order")
