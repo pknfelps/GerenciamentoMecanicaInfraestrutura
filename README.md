@@ -39,6 +39,8 @@ A Saga usa coreografia sobre filas SQS diretas. OS mantém o andamento e o hist�
 
 [Visão geral e repositórios](docs/arquitetura/README.md) · [Integrações HTTP, Invoke e SQS](docs/arquitetura/integracoes.md) · [Coreografia, transações locais e diagramas](docs/arquitetura/saga.md) · [Guia de SQS local, suítes e resultados](local/saga/README.md)
 
+[Índice dos contratos SQS por produtor, consumidor e versão](docs/arquitetura/integracoes.md#publicação-direta-nas-filas-dos-consumidores): schemas e exemplos dos 13 tipos por commit do produtor, incluindo compensação e e-mail operacional.
+
 ## BDD integrado
 
 O workflow [BDD integrado](.github/workflows/bdd.yml) roda sob demanda em homologação. Para rodar os testes locais com a mesma base Reqnroll e NUnit, execute na raiz.
