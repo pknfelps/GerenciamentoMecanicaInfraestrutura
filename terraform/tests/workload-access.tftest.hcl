@@ -222,6 +222,9 @@ run "business_runtime_access" {
         "arn:aws:dynamodb:us-east-1:123456789012:table/mecanica-hom-pagamento-quotes",
         "arn:aws:dynamodb:us-east-1:123456789012:table/mecanica-hom-pagamento-payments",
       ])
+      QueryQuoteDecisionWait = toset([
+        "arn:aws:dynamodb:us-east-1:123456789012:table/mecanica-hom-pagamento-quotes/index/QuoteDecisionWait",
+      ])
       QueryChargeHistory = toset([
         "arn:aws:dynamodb:us-east-1:123456789012:table/mecanica-hom-pagamento-charges",
         "arn:aws:dynamodb:us-east-1:123456789012:table/mecanica-hom-pagamento-charges/index/ChargesByOrder",
@@ -233,6 +236,14 @@ run "business_runtime_access" {
       ])
     }
     error_message = "A política DynamoDB deve incluir as tabelas e os índices de Pagamento de Hom, sem ARNs de outros serviços ou ambiente."
+  }
+
+  assert {
+    condition = one([for statement in jsondecode(aws_iam_role_policy.payment_dynamodb.policy).Statement : statement if statement.Sid == "QueryQuoteDecisionWait"]).Action == ["dynamodb:Query"] && alltrue([
+      for statement in jsondecode(aws_iam_role_policy.payment_dynamodb.policy).Statement :
+      !contains(statement.Action, "dynamodb:Scan") && !contains(statement.Action, "dynamodb:*")
+    ])
+    error_message = "A observação de espera deve consultar somente o índice previsto, sem Scan ou ação DynamoDB curinga."
   }
 }
 
@@ -267,6 +278,11 @@ run "production_runtime_secrets_are_isolated" {
   assert {
     condition     = length(aws_iam_role_policy.payment_mercado_pago) == 0 && length(aws_iam_role_policy.payment_mercado_pago_webhook) == 0
     error_message = "Prd não deve herdar as permissões de Mercado Pago de Hom."
+  }
+
+  assert {
+    condition     = one([for statement in jsondecode(aws_iam_role_policy.payment_dynamodb.policy).Statement : statement if statement.Sid == "QueryQuoteDecisionWait"]).Resource == ["arn:aws:dynamodb:us-east-1:123456789012:table/mecanica-prd-pagamento-quotes/index/QuoteDecisionWait"]
+    error_message = "A consulta de espera de Prd não deve acessar o índice de Hom."
   }
 }
 

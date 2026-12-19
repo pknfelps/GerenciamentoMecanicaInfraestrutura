@@ -203,3 +203,5 @@ Os destroys de hom/prd preservam bootstrap, buckets/artefatos, ECR, IAM, Secrets
 - [OpenAPI da autenticação](https://github.com/pknfelps/GerenciamentoMecanicaServerless/blob/develop/contracts/openapi.json)
 
 O endpoint do ambiente é publicado em /mecanica/<ambiente>/gateway/v2/endpoint e no resumo do workflow Gateway. A interface SMTP4dev permanece privada, com acesso por port-forward autenticado em loopback; a caixa é efêmera e não envia mensagens externas.
+
+A REQ-10-06 libera ao runtime de Pagamento somente Query no índice esparso QuoteDecisionWait do próprio ambiente; o índice é criado pelo Terraform de Pagamento. [Contrato e verificações locais](docs/evidencias/req-10-06.md). Não há permissão Scan nem acesso cruzado entre Hom/Prd.
