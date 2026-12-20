@@ -158,6 +158,8 @@ processors:
           - k8s.container.memory_limit
   k8sattributes:
     auth_type: serviceAccount
+    wait_for_metadata: true
+    wait_for_metadata_timeout: 10s
     extract:
       metadata:
         - k8s.namespace.name
@@ -165,6 +167,9 @@ processors:
         - k8s.pod.uid
         - k8s.node.name
         - k8s.deployment.name
+        - service.name
+        - service.version
+        - service.instance.id
     pod_association:
       - sources:
           - from: resource_attribute
@@ -180,9 +185,14 @@ processors:
     attributes:
       - key: k8s.cluster.name
         value: ${env:K8S_CLUSTER_NAME}
-        action: insert
+        action: upsert
       - key: deployment.environment.name
         value: ${env:DEPLOYMENT_ENVIRONMENT}
+        action: upsert
+  resource/application:
+    attributes:
+      - key: service.namespace
+        value: mecanica
         action: insert
   # Parse errors are silent: never include the original access record in diagnostics.
   transform/gateway:
@@ -271,15 +281,15 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, k8sattributes, resource/cluster, batch]
+      processors: [memory_limiter, k8sattributes, resource/application, resource/cluster, batch]
       exporters: [otlphttp/newrelic]
     metrics:
       receivers: [otlp]
-      processors: [memory_limiter, k8sattributes, resource/cluster, batch]
+      processors: [memory_limiter, k8sattributes, resource/application, resource/cluster, batch]
       exporters: [otlphttp/newrelic]
     logs:
       receivers: [otlp]
-      processors: [memory_limiter, k8sattributes, resource/cluster, batch]
+      processors: [memory_limiter, k8sattributes, resource/application, resource/cluster, batch]
       exporters: [otlphttp/newrelic]
     metrics/kubernetes:
       receivers: [kubeletstats, k8s_cluster]

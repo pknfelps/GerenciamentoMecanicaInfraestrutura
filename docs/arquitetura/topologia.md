@@ -181,7 +181,7 @@ Os links com SHA fixam as revisões de código conferidas para este mapa. São c
 | OS | `mecanica_os`, papéis `mecanica_os_init` / `mecanica_os_app` | BancoDados provisiona; OS instala schema/carga/outbox no namespace `os`. |
 | Catálogo e Estoque | `mecanica_catalogo_estoque`, papéis `mecanica_catalogo_estoque_init` / `mecanica_catalogo_estoque_app` | BancoDados provisiona; Catálogo e Estoque instala schema/carga/outbox no próprio namespace. |
 | Identidade / Serverless | `mecanica_identity`, papel runtime `mecanica_auth` | O desenho atribui o schema a Serverless; na implementação conferida, `BancoDados/sql/InitIdentity.sql` é a fonte versionada e o Job administrativo de BancoDados o aplica. |
-| Pagamento | `mecanica-<ambiente>-pagamento-{quotes,charges,order-charge-state,payments,integration-events}` | Terraform de Pagamento; índices `ChargesByOrder`, `OutboxWork` e `NotificationWork`. Não há Job SQL. |
+| Pagamento | `mecanica-<ambiente>-pagamento-{quotes,charges,order-charge-state,payments,integration-events}` | Terraform de Pagamento; índices `ChargesByOrder`, `OutboxWork`, `NotificationWork` e `QuoteDecisionWait` (espera por decisão; KEYS_ONLY). Não há Job SQL. |
 
 Os três serviços PostgreSQL usam conexão TLS com validação da CA e hostname (`verify-full`) e não fazem joins entre databases. BancoDados revoga `CONNECT` de `PUBLIC` e concede acesso aos papéis próprios. O papel de inicialização é separado do runtime; os Secrets temporários do Job não são credenciais de uso contínuo. A Infraestrutura associa Pod Identity ao par namespace/ServiceAccount e permite ao runtime ler somente as referências de credenciais previstas para seu trabalho. O workflow comum de schema está em [service_database.py](../../operations/service_database.py).
 

@@ -172,7 +172,7 @@ A evidência registra o SHA do contrato, o SHA do mapa e o SHA-256 dos bytes ver
 
 ## Observabilidade vigente
 
-Collector Contrib 0.161.0 em observability, uma réplica/Recreate, requests 100m/128Mi e limits 500m/256Mi, GOMEMLIMIT 192MiB. Executa sem root, filesystem somente leitura, token Kubernetes apenas no pod para RBAC de leitura. Recebe OTLP HTTP/4318 por Service interno; isso não constitui isolamento entre pods por NetworkPolicy. Probes/13133 verificam o processo, não a entrega ao destino externo.
+Collector Contrib 0.161.0 em observability, uma réplica/Recreate, requests 100m/128Mi e limits 500m/256Mi, GOMEMLIMIT 192MiB. Executa sem root, filesystem somente leitura, token Kubernetes apenas no pod para RBAC de leitura. Recebe OTLP HTTP/4318 por Service interno para os quatro microsserviços e o Compositor, preserva a identidade emitida e aplica ambiente/cluster do overlay. O [guia do Collector](kubernetes/observability/README.md) documenta associação Kubernetes, testes locais e aceite externo pendente; o Service interno não constitui isolamento entre pods por NetworkPolicy. Probes/13133 verificam o processo, não a entrega ao destino externo.
 
 - Traces, métricas técnicas/de negócio/integrações e logs sanitizados da API seguem ao New Relic US. Enriquecimento Kubernetes preserva serviço/versão/ambiente.
 - 23 métricas Kubernetes a cada 30 segundos: nós, pods, containers e disponibilidade. Kubeletstats acompanha somente o nó do Collector; mudança permanente de topologia exige revisão.
@@ -203,3 +203,10 @@ Os destroys de hom/prd preservam bootstrap, buckets/artefatos, ECR, IAM, Secrets
 - [OpenAPI da autenticação](https://github.com/pknfelps/GerenciamentoMecanicaServerless/blob/develop/contracts/openapi.json)
 
 O endpoint do ambiente é publicado em /mecanica/<ambiente>/gateway/v2/endpoint e no resumo do workflow Gateway. A interface SMTP4dev permanece privada, com acesso por port-forward autenticado em loopback; a caixa é efêmera e não envia mensagens externas.
+
+A REQ-10-06 libera ao runtime de Pagamento somente Query no índice esparso QuoteDecisionWait do próprio ambiente; o índice é criado pelo Terraform de Pagamento. [Contrato e verificações locais](docs/evidencias/req-10-06.md). Não há permissão Scan nem acesso cruzado entre Hom/Prd.
+
+
+### Telemetria operacional de e-mail em Hom
+
+A REQ-10-07 limita à role de e-mail e à pipeline de Hom os acessos necessários ao Collector e ao segredo New Relic; Prd permanece sem esses novos acessos. [Evidências e validações locais](docs/evidencias/req-10-07.md). A ativação nos arquivos não executa deploy ou Terraform apply.

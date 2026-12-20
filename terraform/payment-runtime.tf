@@ -56,6 +56,12 @@ resource "aws_iam_role_policy" "payment_dynamodb" {
         Resource = [local.payment_table_arns["quotes"], local.payment_table_arns["payments"]]
       },
       {
+        Sid      = "QueryQuoteDecisionWait"
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = ["${local.payment_table_arns["quotes"]}/index/QuoteDecisionWait"]
+      },
+      {
         Sid    = "QueryChargeHistory"
         Effect = "Allow"
         Action = ["dynamodb:Query"]

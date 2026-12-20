@@ -34,3 +34,47 @@ run "operational_email_mapping_permissions" {
     error_message = "A política gerenciada de Email deve permanecer no limite IAM de 6144 caracteres."
   }
 }
+
+
+run "email_telemetry_permissions_are_hom_only" {
+  command = plan
+
+  override_resource {
+    target          = aws_secretsmanager_secret.newrelic["hom"]
+    override_during = plan
+    values          = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:/mecanica/hom/observability/newrelic-license-key-AbCd12" }
+  }
+
+  assert {
+    condition = (
+      [for statement in local.email_runtime_policies["hom"].Statement : statement if statement.Sid == "ReadNewRelicLicenseKey"] == [{
+        Sid      = "ReadNewRelicLicenseKey"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = aws_secretsmanager_secret.newrelic["hom"].arn
+      }] &&
+      length([for statement in local.email_runtime_policies["prd"].Statement : statement if contains(statement.Action, "secretsmanager:GetSecretValue")]) == 0
+    )
+    error_message = "Somente Hom pode ler a chave New Relic, pelo ARN exato; Prd não recebe acesso a segredos."
+  }
+  assert {
+    condition = (
+      [for statement in local.email_provision_policies["hom"].Statement : statement if statement.Sid == "ReadPinnedCollectorLayer"] == [{
+        Sid      = "ReadPinnedCollectorLayer"
+        Effect   = "Allow"
+        Action   = ["lambda:GetLayerVersion"]
+        Resource = "arn:aws:lambda:us-east-1:184161586896:layer:opentelemetry-collector-amd64-0_22_0:1"
+      }] &&
+      length([for statement in local.email_provision_policies["prd"].Statement : statement if contains(statement.Action, "lambda:GetLayerVersion")]) == 0
+    )
+    error_message = "Somente a pipeline de Hom pode consultar a versão fixada do Collector de e-mail."
+  }
+  assert {
+    condition = alltrue([
+      for env, policy in local.email_runtime_policies :
+      length(jsonencode(policy)) <= 10240 &&
+      length([for statement in policy.Statement : statement if anytrue([for action in statement.Action : startswith(action, "dynamodb:") || startswith(action, "rds:") || startswith(action, "ssm:")])]) == 0
+    ]) && alltrue([for policy in local.email_provision_policies : length(jsonencode(policy)) <= 6144])
+    error_message = "As novas permissões devem respeitar os limites IAM e não acrescentar acesso a banco/JWT/configurações."
+  }
+}
