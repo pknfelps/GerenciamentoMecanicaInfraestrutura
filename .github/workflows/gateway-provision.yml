@@ -1,7 +1,17 @@
 name: gateway-provision
-run-name: gateway-provision / ${{ inputs.environment }} / ${{ github.ref_name }}
+run-name: gateway-provision / ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }} / ${{ github.ref_name }}
 
 on:
+  push:
+    branches: [develop, main]
+    paths:
+      - 'gateway/*.tf'
+      - 'gateway/environments/**'
+      - 'gateway/resolve-release.sh'
+      - 'gateway/verify-public-contracts.sh'
+      - 'config/public-routes.json'
+      - 'operations/gateway_release.py'
+      - '.github/workflows/gateway-provision.yml'
   workflow_call:
     inputs:
       environment:
@@ -30,15 +40,15 @@ on:
 
 permissions: {}
 concurrency:
-  group: gateway-${{ inputs.environment }}
+  group: gateway-${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
   cancel-in-progress: false
 defaults:
   run:
     shell: bash
     working-directory: gateway
 env:
-  TARGET_ENVIRONMENT: ${{ inputs.environment }}
-  GATEWAY_COMPONENT_REVISIONS: ${{ inputs.component_revisions }}
+  TARGET_ENVIRONMENT: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+  GATEWAY_COMPONENT_REVISIONS: ${{ inputs.component_revisions || (github.event_name == 'push' && vars[github.ref_name == 'develop' && 'GATEWAY_COMPONENT_REVISIONS_HOM' || 'GATEWAY_COMPONENT_REVISIONS_PRD']) || '' }}
   TF_VAR_api_commit: ${{ inputs.api_commit }}
   TF_VAR_auth_commit: ${{ inputs.auth_commit }}
   TF_VAR_api_contract_file: .inputs/api/openapi.json
@@ -52,9 +62,13 @@ env:
 
 jobs:
   plan:
+    if: >-
+      github.event_name != 'push' ||
+      (github.ref == 'refs/heads/develop' && vars.DEPLOY_AUTO_HOM == 'true') ||
+      (github.ref == 'refs/heads/main' && vars.DEPLOY_AUTO_PRD == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: ${{ inputs.environment }}
+    environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
     permissions:
       contents: read
       id-token: write
@@ -146,7 +160,7 @@ jobs:
   approval:
     needs: plan
     runs-on: ubuntu-24.04
-    environment: ${{ format('{0}-approval', inputs.environment) }}
+    environment: ${{ format('{0}-approval', inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd')) }}
     permissions: {}
     steps:
       - run: echo 'Plano desta execucao aprovado pelo Environment protegido.'
@@ -156,7 +170,7 @@ jobs:
     needs: [plan, approval]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    environment: ${{ inputs.environment }}
+    environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
     permissions:
       contents: read
       actions: read
