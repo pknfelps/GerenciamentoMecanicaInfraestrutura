@@ -6,7 +6,12 @@ locals {
   ]
   email_runtime_policies = { for environment in local.environments : environment => {
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat(environment == "hom" ? [{
+      Sid      = "ReadNewRelicLicenseKey"
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = aws_secretsmanager_secret.newrelic[environment].arn
+      }] : [], [
       {
         Sid      = "ConsumeOperationalEmail"
         Effect   = "Allow"
@@ -33,14 +38,14 @@ locals {
         Resource  = "*"
         Condition = { ArnEquals = { "lambda:SourceFunctionArn" = "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-email" } }
       }
-    ]
+    ])
   } }
 }
 
 resource "aws_iam_role" "email_runtime" {
   for_each    = local.environments
   name        = "${var.project_name}-${each.key}-email-runtime"
-  description = "Transporte SMTP privado; sem acesso a banco, JWT ou Secrets"
+  description = each.key == "hom" ? "Transporte SMTP privado e Collector Hom; sem acesso a banco ou JWT" : "Transporte SMTP privado; sem acesso a banco, JWT ou Secrets"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

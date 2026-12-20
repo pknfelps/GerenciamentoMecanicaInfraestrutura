@@ -205,3 +205,8 @@ Os destroys de hom/prd preservam bootstrap, buckets/artefatos, ECR, IAM, Secrets
 O endpoint do ambiente é publicado em /mecanica/<ambiente>/gateway/v2/endpoint e no resumo do workflow Gateway. A interface SMTP4dev permanece privada, com acesso por port-forward autenticado em loopback; a caixa é efêmera e não envia mensagens externas.
 
 A REQ-10-06 libera ao runtime de Pagamento somente Query no índice esparso QuoteDecisionWait do próprio ambiente; o índice é criado pelo Terraform de Pagamento. [Contrato e verificações locais](docs/evidencias/req-10-06.md). Não há permissão Scan nem acesso cruzado entre Hom/Prd.
+
+
+### Telemetria operacional de e-mail em Hom
+
+A REQ-10-07 limita à role de e-mail e à pipeline de Hom os acessos necessários ao Collector e ao segredo New Relic; Prd permanece sem esses novos acessos. [Evidências e validações locais](docs/evidencias/req-10-07.md). A ativação nos arquivos não executa deploy ou Terraform apply.

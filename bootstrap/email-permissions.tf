@@ -2,7 +2,12 @@
 locals {
   email_provision_policies = { for environment in local.environments : environment => {
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat(environment == "hom" ? [{
+      Sid      = "ReadPinnedCollectorLayer"
+      Effect   = "Allow"
+      Action   = ["lambda:GetLayerVersion"]
+      Resource = "arn:aws:lambda:us-east-1:184161586896:layer:opentelemetry-collector-amd64-0_22_0:1"
+      }] : [], [
       {
         Sid    = "ManageFunction"
         Effect = "Allow"
@@ -101,7 +106,7 @@ locals {
           "ec2:ResourceTag/Name"        = "${var.project_name}-${environment}-email"
         } }
       }
-    ]
+    ])
   } }
 }
 

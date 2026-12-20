@@ -1,0 +1,40 @@
+{
+  "task": "REQ-10-07",
+  "scope": "Hom only; local configuration; no deploy/apply",
+  "authorization": "User approved Hom activation and local validation; explicitly no deploy.",
+  "tests": {
+    "bootstrap_mock_plans": 10,
+    "infrastructure_operations": 74,
+    "serverless_configuration": 8,
+    "application_suites_unchanged_sources": 1229,
+    "total": 1321
+  },
+  "checks": {
+    "terraform_validate": "pass",
+    "terraform_fmt": "pass",
+    "sam_lint": [
+      "auth",
+      "email"
+    ],
+    "actionlint": "all Serverless workflows, shellcheck/pyflakes integrations disabled; no workflow execution"
+  },
+  "verified_sources_sha256": {
+    "bootstrap/email-runtime.tf": "50018b1615f7db423de9940e8483750f0ed1cd7a5d72a06ea26069d579b834ed",
+    "bootstrap/email-permissions.tf": "547b60eb83de6645c521fded3ce22ecccc622e422018994012e678d01641fd37",
+    "bootstrap/tests/operational-email.tftest.hcl": "8b9a9be2f3eb55435a6ae32f3bd3dc78598d2f725e20788fe09b26777bc4fdff"
+  },
+  "log_sha256": {
+    "bootstrap-test.log": "6bd1ddbe268ecc7934dac09e512a786e7320d81e2278f12e8b092b3571901df9",
+    "operations-final.log": "7c9f337bbeb04899179843ccc4fa34ec825e0462c894d871552f33e53c7e90bf",
+    "Serverless/artifacts/req-10-07/configuration-tests.log": "e9f60c851c6a0351a577df65523b2c4b3cfcfad97cd4dcbc4b1c03b600630b5d",
+    "Serverless/artifacts/req-10-07/sam-email-validate.log": "6666a55b06b1e8515cbf1b626e61f6b68d4f961074b6f845df1fb499bd94c0db",
+    "Serverless/artifacts/req-10-07/sam-auth-validate.log": "688bdebbda0f57d9a0cdbc4fab85706584eea11703944ffdb51e0ab1e0558011",
+    "Serverless/artifacts/req-10-07/actionlint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "limits": [
+    "No real AWS resource changes",
+    "No New Relic ingestion acceptance",
+    "Prd not enabled",
+    "Prior operations/__pycache__ preserved"
+  ]
+}
