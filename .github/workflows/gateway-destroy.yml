@@ -119,7 +119,12 @@ jobs:
       - run: terraform validate -no-color
       - run: terraform plan -destroy -var-file="environments/$TARGET_ENVIRONMENT.tfvars" -out=tfplan -no-color -lock-timeout=60s
       - name: Present saved plan
-        run: terraform show -no-color tfplan | tee tfplan.txt
+        # Inspect the JSON privately; only addresses and boundary results are published.
+        run: |
+          set -euo pipefail
+          terraform show -json tfplan > "$RUNNER_TEMP/gateway-destroy-plan.json"
+          python3 -B ../operations/environment_removal.py plan --environment "$TARGET_ENVIRONMENT" --owner gateway --plan "$RUNNER_TEMP/gateway-destroy-plan.json" --report "$RUNNER_TEMP/gateway-plan-boundary.json"
+          terraform show -no-color tfplan | tee tfplan.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         id: artifact
         with:
@@ -172,4 +177,20 @@ jobs:
           merge-multiple: true
       - run: terraform init -backend-config="backends/$TARGET_ENVIRONMENT.hcl" -lockfile=readonly
       - name: Apply approved plan
-        run: terraform apply -no-color -lock-timeout=60s tfplan
+        run: |
+          set -euo pipefail
+          terraform show -json tfplan > "$RUNNER_TEMP/gateway-destroy-plan.json"
+          python3 -B ../operations/environment_removal.py plan --environment "$TARGET_ENVIRONMENT" --owner gateway --plan "$RUNNER_TEMP/gateway-destroy-plan.json" --report "$RUNNER_TEMP/gateway-plan-boundary.json"
+          terraform apply -no-color -lock-timeout=60s tfplan
+
+  confirm:
+    needs: apply
+    uses: ./.github/workflows/reusable-removal-check.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment }}
+      stage: gateway-removed
+      infrastructure_revision: ${{ github.sha }}
+      check_id: gateway-after-apply

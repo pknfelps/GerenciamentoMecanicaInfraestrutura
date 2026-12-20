@@ -1,0 +1,185 @@
+name: Destroy owner Terraform unit
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      owner:
+        required: true
+        type: string
+      infrastructure_revision:
+        required: true
+        type: string
+permissions: {}
+defaults:
+  run:
+    shell: bash
+env:
+  TARGET_ENVIRONMENT: ${{ inputs.environment }}
+  OWNER: ${{ inputs.owner }}
+  AWS_REGION: us-east-1
+  AWS_PAGER: ''
+  TF_INPUT: 'false'
+  TF_IN_AUTOMATION: 'true'
+  TF_WORKSPACE: default
+jobs:
+  dependencies:
+    uses: ./.github/workflows/reusable-removal-check.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment }}
+      stage: ${{ inputs.owner == 'base' && 'base-ready' || 'consumers-removed' }}
+      infrastructure_revision: ${{ inputs.infrastructure_revision }}
+      check_id: ${{ format('{0}-before-plan', inputs.owner) }}
+
+  plan:
+    needs: dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      artifact_id: ${{ steps.saved.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate owner and environment
+        run: |
+          set -euo pipefail
+          case "$TARGET_ENVIRONMENT:$GITHUB_REF" in hom:refs/heads/develop|prd:refs/heads/main) ;; *) exit 1 ;; esac
+          case "$OWNER:$GITHUB_REPOSITORY" in
+            base:pknfelps/GerenciamentoMecanicaInfraestrutura|postgresql:pknfelps/GerenciamentoMecanicaBancoDados) ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: pknfelps/GerenciamentoMecanicaInfraestrutura
+          ref: ${{ inputs.infrastructure_revision }}
+          path: .removal-tools
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.15.9
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-${{ inputs.owner == 'base' && 'base' || 'database' }}-github
+          allowed-account-ids: '121754142617'
+          role-session-name: destroy-plan-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save and inspect the destruction plan
+        run: |
+          set -euo pipefail
+          terraform -chdir=terraform init -backend-config="backends/$TARGET_ENVIRONMENT.hcl" -lockfile=readonly
+          terraform -chdir=terraform validate -no-color
+          terraform -chdir=terraform plan -destroy -var-file="environments/$TARGET_ENVIRONMENT.tfvars" -out=tfplan -no-color -lock-timeout=60s
+          terraform -chdir=terraform show -json tfplan > "$RUNNER_TEMP/destroy-plan.json"
+          python3 -B .removal-tools/operations/environment_removal.py plan --environment "$TARGET_ENVIRONMENT" --owner "$OWNER" --plan "$RUNNER_TEMP/destroy-plan.json" --report "$RUNNER_TEMP/plan-boundary.json"
+          terraform -chdir=terraform show -no-color tfplan > terraform/tfplan.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: saved
+        with:
+          name: destroy-plan-${{ inputs.owner }}-${{ github.run_attempt }}
+          path: |
+            terraform/tfplan
+            terraform/tfplan.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  approval:
+    needs: plan
+    runs-on: ubuntu-24.04
+    environment: ${{ format('{0}-approval', inputs.environment) }}
+    permissions: {}
+    steps:
+      - run: echo 'Plano salvo liberado pelo Environment protegido.'
+
+  recheck:
+    needs: approval
+    uses: ./.github/workflows/reusable-removal-check.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment }}
+      stage: ${{ inputs.owner == 'base' && 'base-ready' || 'consumers-removed' }}
+      infrastructure_revision: ${{ inputs.infrastructure_revision }}
+      check_id: ${{ format('{0}-before-apply', inputs.owner) }}
+
+  apply:
+    needs: [plan, recheck]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: pknfelps/GerenciamentoMecanicaInfraestrutura
+          ref: ${{ inputs.infrastructure_revision }}
+          path: .removal-tools
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.15.9
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-${{ inputs.owner == 'base' && 'base' || 'database' }}-github
+          allowed-account-ids: '121754142617'
+          role-session-name: destroy-apply-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.plan.outputs.artifact_id }}
+          path: terraform
+          merge-multiple: true
+      - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
+        with:
+          version: v1.36.0
+      - name: Configure existing cluster access
+        id: cluster
+        run: python3 -B .removal-tools/operations/environment_removal.py connect --environment "$TARGET_ENVIRONMENT" --report "$RUNNER_TEMP/cluster.json"
+      - name: Remove base Kubernetes resources
+        if: inputs.owner == 'base' && steps.cluster.outputs.cluster_present == 'true'
+        run: |
+          set -euo pipefail
+          kubectl delete -k "kubernetes/observability/$TARGET_ENVIRONMENT" --ignore-not-found=true --cascade=foreground --wait=true --timeout=300s
+          kubectl delete -f kubernetes/saga-recovery/rbac.yaml --ignore-not-found=true --wait=true
+          kubectl delete -k kubernetes --ignore-not-found=true --wait=true
+      - name: Remove the completed database initialization Job
+        if: inputs.owner == 'postgresql' && steps.cluster.outputs.cluster_present == 'true'
+        run: kubectl -n database-init delete job database-init --ignore-not-found=true --cascade=foreground --wait=true --timeout=60s
+      - name: Recheck and apply only the approved owner's plan
+        run: |
+          set -euo pipefail
+          terraform -chdir=terraform init -backend-config="backends/$TARGET_ENVIRONMENT.hcl" -lockfile=readonly
+          terraform -chdir=terraform show -json tfplan > "$RUNNER_TEMP/destroy-plan.json"
+          python3 -B .removal-tools/operations/environment_removal.py plan --environment "$TARGET_ENVIRONMENT" --owner "$OWNER" --plan "$RUNNER_TEMP/destroy-plan.json" --report "$RUNNER_TEMP/plan-boundary.json"
+          terraform -chdir=terraform apply -no-color -lock-timeout=60s tfplan
+
+  confirm:
+    needs: apply
+    uses: ./.github/workflows/reusable-removal-check.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment }}
+      stage: ${{ inputs.owner == 'base' && 'base-removed' || 'postgresql-removed' }}
+      infrastructure_revision: ${{ inputs.infrastructure_revision }}
+      check_id: ${{ format('{0}-after-apply', inputs.owner) }}

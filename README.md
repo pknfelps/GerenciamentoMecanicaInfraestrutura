@@ -4,43 +4,34 @@ Infraestrutura AWS em Terraform, manifestos Kubernetes, Gateway, SMTP4dev privad
 
 ## Unidades e arquitetura
 
-~~~mermaid
+[Visão geral da Fase 4](docs/arquitetura/README.md) · [Topologia, rede e propriedade dos recursos](docs/arquitetura/topologia.md)
+
+```mermaid
 flowchart LR
-    CLIENT["Oficina / cliente"] -->|HTTPS| GW["Gateway REST"]
-        GW -->|alias live| AUTH["AuthFunction / repo Serverless"]
-    subgraph BASE["Rede e plataforma: este repositorio"]
-        GW --> VL["VPC Link V2"]
-        VL -->|HTTP 80| NLB["NLB interno"]
-        NLB -->|TCP 30080| SVC["Service API NodePort"]
-        NLB -->|TCP 30025| SMTPSVC["Service SMTP NodePort"]
-        SMTPSVC --> SMTP["SMTP4dev efemero"]
-        COL["Collector no EKS"]
-        PLATFORM["Kubernetes e CloudWatch"] --> COL
-    end
-    SVC --> API["Deployment API / repo Sistema"]
-    API -->|OTLP| COL
-    EMAIL["EmailFunction / repo Serverless"] -->|TCP 2525| NLB
-    COL -->|OTLP HTTPS| NR["New Relic"]
-    NRTF["Terraform dashboards e alertas"] -.->|configura| NR
-~~~
+    U["Oficina / cliente"] -->|HTTPS| GW["REST API Gateway e VPC Link — Infraestrutura"]
+    GW -->|Alias live| AUTH["AuthFunction — Serverless"]
+    GW -->|Alias live| AZ["Authorizer — Serverless"]
+    GW --> NLB["NLB — Infraestrutura"]
+    NLB -->|"Listeners 8081–8085"| K["EKS: Atendimento, OS, Catálogo e Estoque, Pagamento e Compositor"]
+    K --> PG["RDS e databases — BancoDados; schemas dos proprietários"]
+    K --> DDB["DynamoDB — Pagamento"]
+    K --> Q["SQS e DLQ — consumidor proprietário"]
+    K --> COL["Collector da base"]
+    COL --> NR["New Relic — configuração persistente"]
+    BOOT["Bootstrap persistente: S3, ECR, OIDC e IAM"] -.-> K
+```
 
 | Diretório | Responsabilidade |
-|---|---|
-| bootstrap | Backend S3, artefatos, ECR, OIDC, IAM persistente das pipelines/autenticação e metadados dos Secrets de observabilidade |
-| terraform | VPC/subnets, NAT, EKS/add-ons/acessos, SGs, NLB/ASG, JWT/Pod Identity da API, identidade do Collector e catálogo SSM base v2 |
-| kubernetes | Service da API, namespace database-init, SMTP4dev efêmero e Kustomizations independentes do Collector |
-| gateway | REST API Regional, VPC Link V2, integrações HTTP/Lambda, access logs e catálogo SSM Gateway v2 |
-| observability/newrelic | Três dashboards, cinco alertas e notificações, com estado persistente independente do destroy AWS |
+| --- | --- |
+| [bootstrap](bootstrap/README.md) | Estado/artefatos versionados, ECR por workload, OIDC, roles de pipeline/runtime Lambda e metadados de credenciais persistentes. |
+| [terraform](terraform) | Rede, EKS/nós/add-ons/acessos, NLB/listeners/targets, roles runtime EKS/Pod Identity, JWT e metadados da base por ambiente. |
+| [kubernetes](kubernetes) e [operations](operations) | Namespaces, RBAC, políticas de rede, TLS interno, SMTP4dev e Collector da base; ferramentas comuns dos workflows proprietários. |
+| [gateway](gateway) | REST API, VPC Link v2, contratos/roteamento, integrações e logs por ambiente. |
+| [observability/newrelic](observability/newrelic/README.md) | Dashboards e alertas com estado persistente independente do destroy do ambiente. |
 
-O [banco](https://github.com/pknfelps/GerenciamentoMecanicaBancoDados) administra RDS/SQL/Job. A [API](https://github.com/pknfelps/GerenciamentoMecanicaSistema) administra seu Deployment/HPA/ServiceAccount. [Serverless](https://github.com/pknfelps/GerenciamentoMecanicaServerless) administra auth/email por SAM/CloudFormation e ZIPs; as roles runtime são persistentes no bootstrap.
+Cada workload tem namespace, ServiceAccount, imagem e deploy próprios; o Compositor fica no repositório OS com pipeline e identidade independentes. Os bancos lógicos PostgreSQL compartilham o RDS de BancoDados; os serviços instalam seus schemas. Pagamento usa somente DynamoDB. Filas e DLQs pertencem aos consumidores.
 
-Gateway público HTTPS → VPC Link → NLB interno HTTP/80 → NodePort/30080 → API/8080. A outra integração encaminha as sete operações de identidade ao alias `live` da AuthFunction. API, Lambda e RDS usam rede privada; NAT atende saídas necessárias. Endpoint administrativo EKS e endpoint público Gateway têm finalidades distintas. [Diagrama completo e limites de rede](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/diagramas/COMPONENTES.md).
-
-Hom/develop e prd/main têm configurações separadas, uma VPC e um cluster EKS por ambiente. Cada cluster começa com um nó `t3.medium` (mínimo, desejado e máximo em 1) para acomodar os cinco workloads, os pods da base e um pod extra durante o rollout. Metrics Server e Pod Identity Agent são add-ons do EKS. EKS, NLB e Collector pertencem à base. O RDS pertence ao banco, e o SAM administra as regras de saída da autenticação.
-
-A base cria os namespaces `atendimento`, `os`, `catalogo-estoque`, `pagamento` e `compositor` antes de aplicar as políticas de retomada da Saga. Os namespaces pertencem ao ciclo do cluster. Cada role de deploy tem uma entrada EKS dedicada com `AmazonEKSEditPolicy` no próprio namespace. A role do Compositor é independente da role de OS.
-
-Na validação em Hom, execute `kubectl -n <namespace-do-workload> get deployments` com a identidade real de cada pipeline. A consulta deve funcionar no namespace da role. Repita em outro namespace e confira a resposta `Forbidden`, inclusive entre OS e Compositor. O plano do bootstrap deve ser aplicado antes da base para que as roles e permissões necessárias já existam.
+Hom/develop e Prd/main usam VPC e EKS distintos. Os tfvars atuais declaram um nó `c7i-flex.large` em Hom e `t3.medium` em Prd, sem comprovação de capacidade nesta tarefa. A matriz completa identifica os recursos legados ainda declarados, as fontes de código e os aceites que dependem da próxima subida de Hom. Bootstrap e configuração New Relic persistem; Collector, rede, workloads e dados pertencem ao ciclo de cada ambiente.
 
 ## Saga da Fase 4
 
@@ -105,11 +96,15 @@ Provisionar bootstrap aprovado → base/Collector/SMTP4dev → bancos e filas �
 
 Em ambiente vazio, execute `base-provision` sem Gateway. Após os dados/filas, execute `serverless-deploy` com `component=all` e publique os workloads proprietários. Então dispare o Gateway com os SHAs selecionados. Na adoção da REQ-08-09, aplique primeiro o bootstrap atualizado e publique Auth com o novo template antes de reaplicar Gateway. O mantenedor coordena a ordem entre repositórios; a coordenação automática completa pertence à REQ-08-10. Consulte [Contratos operacionais entre repositórios](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/CONTRATOS_ENTRE_REPOSITORIOS.md).
 
+A [ordem por proprietário](docs/arquitetura/topologia.md#subida-atualização-e-descarte) parte de bootstrap/base, prepara RDS/databases/papéis e dados dos serviços, implanta Email antes de Auth e os workloads com seus schemas, e libera o Gateway após a prontidão das dependências. O mantenedor coordena os repositórios enquanto as verificações de prontidão e o coordenador integral permanecem nas REQ-09-12/REQ-08-10. Não há disparo conjunto completo comprovado.
+
+O Gateway seleciona API legada, piloto Hom ou mapa completo conforme os contratos/revisões fornecidos. Confere os checksums dos artefatos e as dependências antes do apply aprovado. O mapa completo usa os cinco workloads e Auth; não confundir listeners declarados com rotas efetivamente implantadas. [Seleção e compatibilidade](docs/arquitetura/topologia.md#compatibilidade-ainda-declarada).
+
 A Authorizer TOKEN verifica o Bearer dos métodos protegidos declarados pelo OpenAPI, com TTL de autorização zero. O Gateway recebe UUID em `userId` e perfil em `role`. O bootstrap cria a role dedicada e libera a invocação pelo Gateway apenas no alias `live` do ambiente. A publicação de auth confere o alias antes do provisionamento do Gateway.
 
 As rotas de identidade também invocam o alias `live`; as permissões antigas por versão podem ser removidas durante a migração. Com os mesmos contratos e configuração, atualizar uma versão por alias não muda a definição do Gateway nem exige reaplicar a integração. Rotas, destinos, configuração de autenticação ou mudança da base que afete o NLB exigem o workflow Gateway, manual/reutilizável ou automático pelos caminhos acima. Em Hom, registre o endpoint e `terraform output -raw definition_sha256`, exercite uma rota de Auth e uma protegida, atualize os aliases e confirme as mesmas rotas/ARNs sem nova implantação do Gateway. Depois gere um plano novo para registrar as versões atuais. A validação local usa `python -B -m unittest discover -s operations` e `terraform -chdir=gateway test` com provider simulado.
 
-Destruir Gateway → API e autenticação → banco/email → base; API/auth verificam Gateway; banco verifica API/auth e resíduos associados; email verifica API/auth; base verifica banco e email (função, ENIs e egress no SG reservado). Base/banco repetem as verificações antes do plan e do apply. Recursos ainda em exclusão e falhas de consulta bloqueiam; não há espera por ENIs, remoção automática de finalizadores ou coordenação entre execuções concorrentes.
+Destruir Gateway/VPC Link → workloads e Auth/Authorizer → Email e seus recursos SQS → filas/bancos dos serviços → base. Cada proprietário confirma a remoção antes de liberar a etapa seguinte. OS, Catálogo e Pagamento têm fases separadas para workload e recursos Terraform; Atendimento e Compositor removem o workload. Base e banco consultam os pré-requisitos antes do plano e novamente antes do apply aprovado. Os planos são limitados aos endereços do proprietário e preservam bootstrap, artefatos/imagens e New Relic persistente. [Ordem, permissões, relatórios e retomada do descarte](operations/environment-removal.md).
 
 base-provision aplica o Collector separadamente da Kustomization raiz, reinicia e aguarda rollout por 300 segundos. base-destroy remove o overlay do Collector antes dos demais manifestos e do Terraform. Atualizações isoladas do ConfigMap exigem restart.
 

@@ -1,0 +1,29 @@
+name: verify-removal
+run-name: verify-removal / ${{ inputs.environment }} / ${{ inputs.stage }}
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Destino: develop/hom ou main/prd'
+        type: choice
+        required: true
+        default: hom
+        options: [hom, prd]
+      stage:
+        description: 'Ausencia ou pre-requisito a confirmar, sem remover recursos'
+        type: choice
+        required: true
+        default: base-ready
+        options: [gateway-removed, consumers-removed, email-prereqs, auth-removed, email-removed, os-removed, catalogo-estoque-removed, pagamento-removed, postgresql-removed, base-ready, base-removed]
+permissions: {}
+jobs:
+  check:
+    uses: ./.github/workflows/reusable-removal-check.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment }}
+      stage: ${{ inputs.stage }}
+      infrastructure_revision: ${{ github.sha }}
+      check_id: manual

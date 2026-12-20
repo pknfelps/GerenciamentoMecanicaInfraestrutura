@@ -401,3 +401,18 @@ run "workload_ingress_keeps_each_hop_on_its_own_port" {
     error_message = "O grupo exclusivo dos nós deve proteger os NodePorts e continuar a ligação do RDS com o cluster."
   }
 }
+
+run "removal_inspection_is_namespaced_and_read_only" {
+  command = plan
+  assert {
+    condition = (
+      aws_eks_access_policy_association.removal_check.policy_arn == "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy" &&
+      aws_eks_access_policy_association.removal_check.access_scope[0].type == "namespace" &&
+      toset(aws_eks_access_policy_association.removal_check.access_scope[0].namespaces) == toset([
+        "atendimento", "os", "catalogo-estoque", "pagamento", "compositor", "default", "database-init"
+      ]) &&
+      aws_eks_access_entry.removal_check.principal_arn == "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/mecanica/pipelines/${local.name_prefix}-removal-check-github"
+    )
+    error_message = "A identidade de conferencia so pode visualizar os namespaces previstos, sem editar workloads ou ler Secrets."
+  }
+}
