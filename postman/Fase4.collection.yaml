@@ -1,0 +1,3545 @@
+$kind: collection
+id: 187dca4c-e5cc-5910-9a3d-68175f8f7bc3
+name: Mecanica - Demonstracao Fase 4
+description: YAML v3. Tres roteiros independentes pelo mesmo Gateway, com dados de sessao somente locais. Hom e
+  release pendentes conforme README.
+scripts:
+- type: http:beforeRequest
+  code: |-
+    const env = pm.environment;
+    const gateway = String(env.get('gateway_url') || '').replace(/\/+$/, '');
+    if (!/^https?:\/\/[^\s?#]+\/[^/]+$/.test(gateway)) { pm.execution.skipRequest(); throw new Error('Preencha gateway_url com o Gateway atual, incluindo /hom.'); }
+    pm.variables.set('gateway_url', gateway);
+    for (const key of ['service_quantity','material_quantity','poll_interval_ms','poll_timeout_ms','payment_timeout_ms']) {
+      if (!Number.isSafeInteger(Number(env.get(key))) || Number(env.get(key)) <= 0) { pm.execution.skipRequest(); throw new Error('Preencha ' + key + ' com inteiro positivo.'); }
+    }
+  language: text/javascript
+items:
+- $kind: collection
+  name: 00 Preparacao manual
+  description: Execute separadamente. A confirmacao Customer exige preencher o codigo recebido no SMTP4dev privado.
+  items:
+  - $kind: http-request
+    id: 92caf45f-3742-5296-b251-9b4f334e3864
+    name: Preparacao - Login Mechanic
+    description: ''
+    url: '{{gateway_url}}/Authentication'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    body:
+      type: json
+      content: '{{identity_body}}'
+    scripts:
+    - type: beforeRequest
+      code: 'pm.environment.unset(''mechanic_token''); pm.variables.set(''identity_body'', JSON.stringify({name:
+        pm.environment.get(''mechanic_name''), password: pm.environment.get(''mechanic_password''), role: ''Mechanic''}));'
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('JWT Mechanic recebido', () => { const token = pm.response.json(); pm.expect(token).to.match(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/); env.set('mechanic_token', token); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: c18f29c7-e424-56ac-8341-9d30e2f13460
+    name: Preparacao - Solicitar codigo Customer
+    description: 202 não confirma cadastro nem envio. Leia o código no SMTP4dev privado, preencha customer_code
+      localmente e execute a próxima chamada.
+    url: '{{gateway_url}}/customers/auth/request-code'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    body:
+      type: json
+      content: |-
+        {
+          "document": "{{customer_document}}"
+        }
+    scripts:
+    - type: beforeRequest
+      code: '[''customer_token'',''customer_code'',''customer_challenge_id''].forEach(key => pm.environment.unset(key));'
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 202', () => pm.response.to.have.status(202));
+        if (pm.response.code === 202) {
+        check('Desafio generico recebido', () => { const data = pm.response.json(); uuid(data.challengeId); env.set('customer_challenge_id', data.challengeId); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 71b151ed-52c0-569c-8952-62f7b2db18ff
+    name: Preparacao - Confirmar codigo Customer
+    description: ''
+    url: '{{gateway_url}}/customers/auth/verify-code'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    body:
+      type: json
+      content: |-
+        {
+          "challengeId": "{{customer_challenge_id}}",
+          "code": "{{customer_code}}",
+          "document": "{{customer_document}}"
+        }
+    scripts:
+    - type: beforeRequest
+      code: pm.environment.unset('customer_token'); if (!/^\d{8}$/.test(pm.environment.get('customer_code') || ''))
+        { pm.execution.skipRequest(); throw new Error('Preencha customer_code localmente com o codigo recebido.');
+        }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('JWT Customer recebido', () => { const token = pm.response.json(); pm.expect(token).to.match(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/); env.set('customer_token', token); });
+        } else { pm.execution.setNextRequest(null); }
+        pm.environment.unset('customer_code');
+      language: text/javascript
+  - $kind: http-request
+    id: 6049eae1-1989-576c-b1b0-3cd5e4925720
+    name: Preparacao - Localizar cliente
+    description: ''
+    url: '{{gateway_url}}/Customers?document={{customer_document}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Cliente ativo unico', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0]; uuid(row.id); pm.expect(row.status).to.equal('Active'); env.set('customer_id', row.id); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 433f4e29-f30f-5928-9e91-2c14a0513463
+    name: Preparacao - Localizar veiculo
+    description: ''
+    url: '{{gateway_url}}/Vehicles?licensePlate={{vehicle_plate}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Veiculo do cliente', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0]; uuid(row.id); pm.expect(row.customerDocument.replace(/\D/g, '')).to.equal(requireValue('customer_document').replace(/\D/g, '')); env.set('vehicle_id', row.id); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: ff2b4aa4-8d07-55c7-81d4-e811e690e8aa
+    name: Preparacao - Localizar servico
+    description: ''
+    url: '{{gateway_url}}/Catalog?description={{service_description}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Servico unico', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); uuid(rows[0].id); env.set('service_id', rows[0].id); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: a207f5cd-ccaa-579b-9c4c-d8f6b27091bf
+    name: Preparacao - Localizar material
+    description: ''
+    url: '{{gateway_url}}/Stock?name={{material_name}}&brand={{material_brand}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Material unico', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); uuid(rows[0].id); env.set('material_id', rows[0].id); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+- $kind: collection
+  name: 01 Aprovacao pagamento e entrega
+  description: Pague o QR entre as duas partes. O teste nao confirma webhook nem simula quitacao no ambiente real.
+  items:
+  - $kind: collection
+    name: 01 Abertura ate QR
+    description: ''
+    items:
+    - $kind: http-request
+      id: 85382dd7-5bdb-53d0-bcc2-48ca890150f4
+      name: success - 00 Validar servico
+      description: ''
+      url: '{{gateway_url}}/Catalog?id={{service_id}}'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      scripts:
+      - type: beforeRequest
+        code: |-
+          if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+          Object.keys(pm.environment.toObject()).filter(key => key.startsWith('success_')).forEach(key => pm.environment.unset(key));
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+
+          check('Preco de referencia do servico', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); sameOrder(rows[0].id, 'service_id'); env.set('success_service_cents', serviceCents(rows[0].hours, rows[0].pricePerHour).toString()); });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: d28c177f-0136-5409-9aef-1f38a6be271e
+      name: success - 01 Saldo inicial
+      description: ''
+      url: '{{gateway_url}}/Stock?id={{material_id}}'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+
+          check('Saldo inicial e total esperado', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0]; sameOrder(row.id, 'material_id');
+           const serviceQuantity = Number(requireValue('service_quantity')), quantity = Number(requireValue('material_quantity'));
+           pm.expect(row.amount).to.be.at.least(quantity); env.set('success_initial_amount', row.amount); env.set('success_initial_reserved', row.reservedAmount);
+           env.set('success_expected_cents', (BigInt(requireValue('success_service_cents')) * BigInt(serviceQuantity) + cents(row.price) * BigInt(quantity)).toString()); });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 9d39a9db-15ab-5398-9b5d-88f5c21e4cf3
+      name: success - 02 Abrir OS
+      description: ''
+      url: '{{gateway_url}}/Orders'
+      method: POST
+      headers:
+      - key: Accept
+        value: application/json
+      - key: Content-Type
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      body:
+        type: json
+        content: |-
+          {
+            "customerId": "{{customer_id}}",
+            "vehicleId": "{{vehicle_id}}"
+          }
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 201', () => pm.response.to.have.status(201));
+          if (pm.response.code === 201) {
+          check('Nova OS e Location com stage', () => { const data = pm.response.json(); uuid(data.id); const location = pm.response.headers.get('Location'); const actual = pm.variables.replaceIn(pm.request.url.toString()); const resolved = require('url').resolve(actual, location); pm.expect(resolved).to.equal(pm.variables.get('gateway_url') + '/Orders/' + data.id + '/status'); env.set('success_order_id', data.id); });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 13afe2e6-d4ae-5b11-b34d-e697962d038d
+      name: success - 03 Iniciar diagnostico
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/diagnosis/start'
+      method: PATCH
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 204', () => pm.response.to.have.status(204));
+          if (pm.response.code === 204) {
+
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 8432d16c-145a-5391-a3d0-f775b3ed7b71
+      name: success - 04 Incluir servico
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/services'
+      method: POST
+      headers:
+      - key: Accept
+        value: application/json
+      - key: Content-Type
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      body:
+        type: json
+        content: '{"id":"{{service_id}}","value":{{service_quantity}}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 3f43801f-0b83-5994-b52a-01177ee22824
+      name: success - 05 Incluir material
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/materials'
+      method: POST
+      headers:
+      - key: Accept
+        value: application/json
+      - key: Content-Type
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      body:
+        type: json
+        content: '{"id":"{{material_id}}","value":{{material_quantity}}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 867a6f00-a899-5b47-b8f3-b98ee73d84d8
+      name: success - 06 Concluir diagnostico
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/diagnosis/complete'
+      method: PATCH
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 202', () => pm.response.to.have.status(202));
+          if (pm.response.code === 202) {
+          check('Emissao solicitada', () => { const data = pm.response.json(); sameOrder(data.order_id, 'success_order_id'); pm.expect(data.status).to.equal('WaitingForQuote'); });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 3151a4f6-5e24-5120-b214-6e360cd12ebb
+      name: success - 07 Aguardar aprovacao
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/status'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{customer_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          customer_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+          function waitFor(ready, suffix, done, payment = false) {
+            const key = 'success_poll_' + suffix;
+            if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+            const interval = Number(env.get('poll_interval_ms'));
+            const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+            const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+            if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+              env.unset(key); env.unset(key + '_count');
+              throw new Error('Tempo esgotado em success/' + suffix + '; confira a Saga antes de repetir comandos.');
+            }
+            env.set(key, start); env.set(key + '_count', count);
+            pm.execution.setNextRequest(pm.info.requestId);
+            setTimeout(() => {}, interval);
+          }
+
+          check('Identidade e estado esperado', () => { const data = pm.response.json();
+          sameOrder(data.id, 'success_order_id');
+          waitFor(data.status === 'WaitingForApproval', '07 Aguardar aprovacao', () => {  }, false);
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: a1ca6caf-ea79-5759-b48e-5ef57c748d58
+      name: success - 08 Consultar orcamento
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/payment-details'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{customer_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          customer_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+          function waitFor(ready, suffix, done, payment = false) {
+            const key = 'success_poll_' + suffix;
+            if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+            const interval = Number(env.get('poll_interval_ms'));
+            const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+            const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+            if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+              env.unset(key); env.unset(key + '_count');
+              throw new Error('Tempo esgotado em success/' + suffix + '; confira a Saga antes de repetir comandos.');
+            }
+            env.set(key, start); env.set(key + '_count', count);
+            pm.execution.setNextRequest(pm.info.requestId);
+            setTimeout(() => {}, interval);
+          }
+
+          check('Identidade e estado esperado', () => { const data = pm.response.json();
+          sameOrder(data.order_id, 'success_order_id');
+          waitFor(data.quote && data.quote.status === 'AWAITING_DECISION', '08 Consultar orcamento', () => { pm.expect(data.charge).to.equal(null); pm.expect(data.payment).to.equal(null);
+           pm.expect(data.quote.currency).to.equal('BRL');
+           pm.expect(cents(data.quote.total).toString()).to.equal(String(requireValue('success_expected_cents')));
+           pm.expect(data.quote.items.filter(item => item.type === 'SERVICE')[0].quantity).to.equal(Number(requireValue('service_quantity')));
+           pm.expect(data.quote.items.filter(item => item.type === 'MATERIAL')[0].quantity).to.equal(Number(requireValue('material_quantity')));
+           env.set('success_quote_version', data.quote.version); }, false);
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: e4379b2a-cc30-5621-bfc2-49e255ac060a
+      name: success - 09 Decidir orcamento
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/quotes/{{success_quote_version}}/decision'
+      method: PATCH
+      headers:
+      - key: Accept
+        value: application/json
+      - key: Content-Type
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{customer_token}}'
+      body:
+        type: json
+        content: |-
+          {
+            "approved": true
+          }
+      scripts:
+      - type: beforeRequest
+        code: |-
+          if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token localmente.'); }
+          if (!Number.isInteger(Number(pm.environment.get('success_quote_version'))) || Number(pm.environment.get('success_quote_version')) <= 0) { pm.execution.skipRequest(); throw new Error('Consulte a versao vigente primeiro.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          check('Decisao da versao vigente', () => { const data = pm.response.json(); sameOrder(data.order_id, 'success_order_id'); pm.expect(data.quote_version).to.equal(Number(requireValue('success_quote_version'))); pm.expect(data.status).to.equal('APPROVED'); env.set('success_previous_version', data.quote_version); });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: b11af9ff-f476-5573-ad28-64d89b4688f7
+      name: success - 10 Aguardar execucao
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/status'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{customer_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          customer_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+          function waitFor(ready, suffix, done, payment = false) {
+            const key = 'success_poll_' + suffix;
+            if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+            const interval = Number(env.get('poll_interval_ms'));
+            const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+            const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+            if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+              env.unset(key); env.unset(key + '_count');
+              throw new Error('Tempo esgotado em success/' + suffix + '; confira a Saga antes de repetir comandos.');
+            }
+            env.set(key, start); env.set(key + '_count', count);
+            pm.execution.setNextRequest(pm.info.requestId);
+            setTimeout(() => {}, interval);
+          }
+
+          check('Identidade e estado esperado', () => { const data = pm.response.json();
+          sameOrder(data.id, 'success_order_id');
+          waitFor(data.status === 'WaitingForExecution', '10 Aguardar execucao', () => {  }, false);
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: b319d2e9-895e-5b5d-8819-3dfec16d0cae
+      name: success - 11 Iniciar execucao
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/execution/start'
+      method: PATCH
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 204', () => pm.response.to.have.status(204));
+          if (pm.response.code === 204) {
+
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 2f16103b-aad1-50dc-8de7-06fbd2f96d13
+      name: success - 12 Concluir execucao
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/execution/complete'
+      method: PATCH
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 204', () => pm.response.to.have.status(204));
+          if (pm.response.code === 204) {
+
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: b9d18371-ce58-5409-97ee-c5a0fc7d740e
+      name: success - 13 Aguardar cobranca
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/status'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{customer_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          customer_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+          function waitFor(ready, suffix, done, payment = false) {
+            const key = 'success_poll_' + suffix;
+            if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+            const interval = Number(env.get('poll_interval_ms'));
+            const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+            const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+            if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+              env.unset(key); env.unset(key + '_count');
+              throw new Error('Tempo esgotado em success/' + suffix + '; confira a Saga antes de repetir comandos.');
+            }
+            env.set(key, start); env.set(key + '_count', count);
+            pm.execution.setNextRequest(pm.info.requestId);
+            setTimeout(() => {}, interval);
+          }
+
+          check('Identidade e estado esperado', () => { const data = pm.response.json();
+          sameOrder(data.id, 'success_order_id');
+          waitFor(data.status === 'WaitingForPayment', '13 Aguardar cobranca', () => {  }, false);
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: dc7af533-489a-5718-8c31-3ee842974ac7
+      name: success - 14 Consultar QR pagavel
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/payment-details'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{customer_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          customer_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+          function waitFor(ready, suffix, done, payment = false) {
+            const key = 'success_poll_' + suffix;
+            if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+            const interval = Number(env.get('poll_interval_ms'));
+            const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+            const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+            if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+              env.unset(key); env.unset(key + '_count');
+              throw new Error('Tempo esgotado em success/' + suffix + '; confira a Saga antes de repetir comandos.');
+            }
+            env.set(key, start); env.set(key + '_count', count);
+            pm.execution.setNextRequest(pm.info.requestId);
+            setTimeout(() => {}, interval);
+          }
+
+          check('Identidade e estado esperado', () => { const data = pm.response.json();
+          sameOrder(data.order_id, 'success_order_id');
+          waitFor(data.charge && data.charge.status === 'PENDING' && data.payment_instructions && data.payment_instructions.qr_data, '14 Consultar QR pagavel', () => { pm.expect(cents(data.charge.amount).toString()).to.equal(String(requireValue('success_expected_cents'))); pm.expect(data.charge.currency).to.equal('BRL'); pm.expect(data.quote.status).to.equal('APPROVED'); pm.expect(data.payment).to.equal(null); pm.expect(data.charge.quote_version).to.equal(Number(requireValue('success_quote_version'))); pm.expect(data.payment_instructions.qr_data).to.be.a('string').and.not.empty; pm.expect(Date.parse(data.charge.expires_at)).to.be.above(Date.now()); uuid(data.charge.charge_id); env.set('success_charge_id', data.charge.charge_id); }, false);
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+  - $kind: collection
+    name: 02 Apos pagamento
+    description: ''
+    items:
+    - $kind: http-request
+      id: d98eab63-8827-58c4-8411-b18246469b4c
+      name: success - 15 Aguardar pagamento confirmado
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/payment-details'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{customer_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          customer_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+          function waitFor(ready, suffix, done, payment = false) {
+            const key = 'success_poll_' + suffix;
+            if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+            const interval = Number(env.get('poll_interval_ms'));
+            const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+            const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+            if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+              env.unset(key); env.unset(key + '_count');
+              throw new Error('Tempo esgotado em success/' + suffix + '; confira a Saga antes de repetir comandos.');
+            }
+            env.set(key, start); env.set(key + '_count', count);
+            pm.execution.setNextRequest(pm.info.requestId);
+            setTimeout(() => {}, interval);
+          }
+
+          check('Identidade e estado esperado', () => { const data = pm.response.json();
+          sameOrder(data.order_id, 'success_order_id');
+          waitFor(data.charge && data.charge.status === 'PAID' && data.payment && data.payment.status === 'APPROVED', '15 Aguardar pagamento confirmado', () => { sameOrder(data.charge.charge_id, 'success_charge_id'); pm.expect(data.quote.status).to.equal('APPROVED'); pm.expect(data.charge.currency).to.equal('BRL'); pm.expect(data.charge.quote_version).to.equal(Number(requireValue('success_quote_version'))); pm.expect(cents(data.charge.amount).toString()).to.equal(String(requireValue('success_expected_cents'))); pm.expect(Number.isFinite(Date.parse(data.payment.confirmed_at))).to.equal(true); pm.expect(data.payment_instructions).to.equal(undefined); }, true);
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 03057833-3b1d-5b95-a3ae-7ef3af208638
+      name: success - 16 Aguardar entrega
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/status'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{customer_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          customer_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+          function waitFor(ready, suffix, done, payment = false) {
+            const key = 'success_poll_' + suffix;
+            if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+            const interval = Number(env.get('poll_interval_ms'));
+            const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+            const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+            if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+              env.unset(key); env.unset(key + '_count');
+              throw new Error('Tempo esgotado em success/' + suffix + '; confira a Saga antes de repetir comandos.');
+            }
+            env.set(key, start); env.set(key + '_count', count);
+            pm.execution.setNextRequest(pm.info.requestId);
+            setTimeout(() => {}, interval);
+          }
+
+          check('Identidade e estado esperado', () => { const data = pm.response.json();
+          sameOrder(data.id, 'success_order_id');
+          waitFor(data.status === 'WaitingForDelivery', '16 Aguardar entrega', () => {  }, false);
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 7343de98-87ee-5722-b0c8-39f8ce288d48
+      name: success - 17 Registrar entrega
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/delivery'
+      method: PATCH
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 204', () => pm.response.to.have.status(204));
+          if (pm.response.code === 204) {
+
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: a2d74f47-6bc5-5cd2-bf6c-e3efc415c73e
+      name: success - 18 Conferir entregue
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/status'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{customer_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          customer_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+          function decimal(value) {
+            const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+            if (!match) throw new Error('Valor decimal positivo inválido.');
+            return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+          }
+          function roundedCents(coefficient, scale) {
+            if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+            const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+            return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+          }
+          function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+          function serviceCents(hours, hourlyRate) {
+            const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+            return roundedCents(h * r, hs + rs);
+          }
+          function waitFor(ready, suffix, done, payment = false) {
+            const key = 'success_poll_' + suffix;
+            if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+            const interval = Number(env.get('poll_interval_ms'));
+            const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+            const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+            if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+              env.unset(key); env.unset(key + '_count');
+              throw new Error('Tempo esgotado em success/' + suffix + '; confira a Saga antes de repetir comandos.');
+            }
+            env.set(key, start); env.set(key + '_count', count);
+            pm.execution.setNextRequest(pm.info.requestId);
+            setTimeout(() => {}, interval);
+          }
+
+          check('Identidade e estado esperado', () => { const data = pm.response.json();
+          sameOrder(data.id, 'success_order_id');
+          waitFor(data.status === 'Delivered', '18 Conferir entregue', () => {  }, false);
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: 73180f90-62b8-5310-856f-257b80cfe88e
+      name: success - 19 Reserva consumida
+      description: ''
+      url: '{{gateway_url}}/Orders/{{success_order_id}}/details'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          check('Reserva confirmada pelo Compositor', () => {
+           const data = pm.response.json(); sameOrder(data.order.order_id, 'success_order_id');
+           pm.expect(data.partial).to.equal(false); pm.expect(data.issues).to.have.lengthOf(0);
+           pm.expect(data.order.status).to.equal('Delivered'); pm.expect(data.reservation.status).to.equal('COMPLETED');
+           pm.expect(data.reservation.materials).to.have.lengthOf(1); pm.expect(data.reservation.services).to.have.lengthOf(1);
+           pm.expect(data.reservation.materials[0].material_id).to.equal(requireValue('material_id'));
+           pm.expect(data.reservation.materials[0].quantity).to.equal(Number(requireValue('material_quantity')));
+           pm.expect(data.reservation.services[0].quantity).to.equal(Number(requireValue('service_quantity')));
+           pm.expect(data).not.to.have.property('payment_instructions');
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+    - $kind: http-request
+      id: e69573e2-ebde-5faa-a12d-d9e74cf01ee5
+      name: success - 20 Saldo consumido
+      description: ''
+      url: '{{gateway_url}}/Stock?id={{material_id}}'
+      method: GET
+      headers:
+      - key: Accept
+        value: application/json
+      auth:
+        type: bearer
+        credentials:
+        - key: token
+          value: '{{mechanic_token}}'
+      scripts:
+      - type: beforeRequest
+        code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha
+          mechanic_token localmente.'); }
+        language: text/javascript
+      - type: afterResponse
+        code: |-
+          function check(name, action) {
+            pm.test(name, () => {
+              try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+            });
+          }
+          const env = pm.environment;
+          function requireValue(key) {
+            const value = env.get(key);
+            if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+            return value;
+          }
+          function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+          function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+          check('HTTP 200', () => pm.response.to.have.status(200));
+          if (pm.response.code === 200) {
+          check('Saldo disponivel e reservado conciliado', () => {
+           const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0];
+           sameOrder(row.id, 'material_id'); const quantity = Number(requireValue('material_quantity'));
+           pm.expect(row.amount).to.equal(Number(requireValue('success_initial_amount')) + (-1) * quantity);
+           pm.expect(row.reservedAmount).to.equal(Number(requireValue('success_initial_reserved')) + (0) * quantity);
+          });
+          } else { pm.execution.setNextRequest(null); }
+        language: text/javascript
+- $kind: collection
+  name: 02 Recusa definitiva
+  description: ''
+  items:
+  - $kind: http-request
+    id: 494cbc98-fbfc-5bbb-9b01-835aa40f9db7
+    name: rejected - 00 Validar servico
+    description: ''
+    url: '{{gateway_url}}/Catalog?id={{service_id}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: |-
+        if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+        Object.keys(pm.environment.toObject()).filter(key => key.startsWith('rejected_')).forEach(key => pm.environment.unset(key));
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+
+        check('Preco de referencia do servico', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); sameOrder(rows[0].id, 'service_id'); env.set('rejected_service_cents', serviceCents(rows[0].hours, rows[0].pricePerHour).toString()); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 9d3af8ba-3e3a-5ef8-b3d4-cb4e25017459
+    name: rejected - 01 Saldo inicial
+    description: ''
+    url: '{{gateway_url}}/Stock?id={{material_id}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+
+        check('Saldo inicial e total esperado', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0]; sameOrder(row.id, 'material_id');
+         const serviceQuantity = Number(requireValue('service_quantity')), quantity = Number(requireValue('material_quantity'));
+         pm.expect(row.amount).to.be.at.least(quantity); env.set('rejected_initial_amount', row.amount); env.set('rejected_initial_reserved', row.reservedAmount);
+         env.set('rejected_expected_cents', (BigInt(requireValue('rejected_service_cents')) * BigInt(serviceQuantity) + cents(row.price) * BigInt(quantity)).toString()); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 6b872a2c-9d5b-522a-810b-eb7bdc8496fd
+    name: rejected - 02 Abrir OS
+    description: ''
+    url: '{{gateway_url}}/Orders'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    body:
+      type: json
+      content: |-
+        {
+          "customerId": "{{customer_id}}",
+          "vehicleId": "{{vehicle_id}}"
+        }
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 201', () => pm.response.to.have.status(201));
+        if (pm.response.code === 201) {
+        check('Nova OS e Location com stage', () => { const data = pm.response.json(); uuid(data.id); const location = pm.response.headers.get('Location'); const actual = pm.variables.replaceIn(pm.request.url.toString()); const resolved = require('url').resolve(actual, location); pm.expect(resolved).to.equal(pm.variables.get('gateway_url') + '/Orders/' + data.id + '/status'); env.set('rejected_order_id', data.id); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 1f1b7a23-4f3f-5384-88eb-410a6d0c9438
+    name: rejected - 03 Iniciar diagnostico
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/diagnosis/start'
+    method: PATCH
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 204', () => pm.response.to.have.status(204));
+        if (pm.response.code === 204) {
+
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: a5f48a41-7cf9-53f6-b914-2e623b13ce1d
+    name: rejected - 04 Incluir servico
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/services'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    body:
+      type: json
+      content: '{"id":"{{service_id}}","value":{{service_quantity}}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 053de756-92c8-5622-ba7e-1b357c348323
+    name: rejected - 05 Incluir material
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/materials'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    body:
+      type: json
+      content: '{"id":"{{material_id}}","value":{{material_quantity}}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 6375d752-869b-5d11-9106-27a459d38ca8
+    name: rejected - 06 Concluir diagnostico
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/diagnosis/complete'
+    method: PATCH
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 202', () => pm.response.to.have.status(202));
+        if (pm.response.code === 202) {
+        check('Emissao solicitada', () => { const data = pm.response.json(); sameOrder(data.order_id, 'rejected_order_id'); pm.expect(data.status).to.equal('WaitingForQuote'); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: ebb79d7a-563b-5aa8-80ef-5974a460886c
+    name: rejected - 07 Aguardar aprovacao
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/status'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+        function waitFor(ready, suffix, done, payment = false) {
+          const key = 'rejected_poll_' + suffix;
+          if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+          const interval = Number(env.get('poll_interval_ms'));
+          const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+          const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+          if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+            env.unset(key); env.unset(key + '_count');
+            throw new Error('Tempo esgotado em rejected/' + suffix + '; confira a Saga antes de repetir comandos.');
+          }
+          env.set(key, start); env.set(key + '_count', count);
+          pm.execution.setNextRequest(pm.info.requestId);
+          setTimeout(() => {}, interval);
+        }
+
+        check('Identidade e estado esperado', () => { const data = pm.response.json();
+        sameOrder(data.id, 'rejected_order_id');
+        waitFor(data.status === 'WaitingForApproval', '07 Aguardar aprovacao', () => {  }, false);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 0f279536-c3c8-5faa-bf81-d312eafb8d90
+    name: rejected - 08 Consultar orcamento
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/payment-details'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+        function waitFor(ready, suffix, done, payment = false) {
+          const key = 'rejected_poll_' + suffix;
+          if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+          const interval = Number(env.get('poll_interval_ms'));
+          const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+          const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+          if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+            env.unset(key); env.unset(key + '_count');
+            throw new Error('Tempo esgotado em rejected/' + suffix + '; confira a Saga antes de repetir comandos.');
+          }
+          env.set(key, start); env.set(key + '_count', count);
+          pm.execution.setNextRequest(pm.info.requestId);
+          setTimeout(() => {}, interval);
+        }
+
+        check('Identidade e estado esperado', () => { const data = pm.response.json();
+        sameOrder(data.order_id, 'rejected_order_id');
+        waitFor(data.quote && data.quote.status === 'AWAITING_DECISION', '08 Consultar orcamento', () => { pm.expect(data.charge).to.equal(null); pm.expect(data.payment).to.equal(null);
+         pm.expect(data.quote.currency).to.equal('BRL');
+         pm.expect(cents(data.quote.total).toString()).to.equal(String(requireValue('rejected_expected_cents')));
+         pm.expect(data.quote.items.filter(item => item.type === 'SERVICE')[0].quantity).to.equal(Number(requireValue('service_quantity')));
+         pm.expect(data.quote.items.filter(item => item.type === 'MATERIAL')[0].quantity).to.equal(Number(requireValue('material_quantity')));
+         env.set('rejected_quote_version', data.quote.version); }, false);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: e906e106-8c1a-5825-968a-9a0e2e9e86df
+    name: rejected - 09 Decidir orcamento
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/quotes/{{rejected_quote_version}}/decision'
+    method: PATCH
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    body:
+      type: json
+      content: |-
+        {
+          "approved": false
+        }
+    scripts:
+    - type: beforeRequest
+      code: |-
+        if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token localmente.'); }
+        if (!Number.isInteger(Number(pm.environment.get('rejected_quote_version'))) || Number(pm.environment.get('rejected_quote_version')) <= 0) { pm.execution.skipRequest(); throw new Error('Consulte a versao vigente primeiro.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Decisao da versao vigente', () => { const data = pm.response.json(); sameOrder(data.order_id, 'rejected_order_id'); pm.expect(data.quote_version).to.equal(Number(requireValue('rejected_quote_version'))); pm.expect(data.status).to.equal('REJECTED'); env.set('rejected_previous_version', data.quote_version); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 5cf4a68d-a529-5493-be5c-1aba710739a0
+    name: rejected - 10 Aguardar encerramento
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/status'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+        function waitFor(ready, suffix, done, payment = false) {
+          const key = 'rejected_poll_' + suffix;
+          if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+          const interval = Number(env.get('poll_interval_ms'));
+          const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+          const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+          if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+            env.unset(key); env.unset(key + '_count');
+            throw new Error('Tempo esgotado em rejected/' + suffix + '; confira a Saga antes de repetir comandos.');
+          }
+          env.set(key, start); env.set(key + '_count', count);
+          pm.execution.setNextRequest(pm.info.requestId);
+          setTimeout(() => {}, interval);
+        }
+
+        check('Identidade e estado esperado', () => { const data = pm.response.json();
+        sameOrder(data.id, 'rejected_order_id');
+        waitFor(data.status === 'Finished', '10 Aguardar encerramento', () => {  }, false);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 26164896-f584-5f91-9517-5a36e0faf4ce
+    name: rejected - 11 Sem cobranca
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/payment-details'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+        function waitFor(ready, suffix, done, payment = false) {
+          const key = 'rejected_poll_' + suffix;
+          if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+          const interval = Number(env.get('poll_interval_ms'));
+          const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+          const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+          if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+            env.unset(key); env.unset(key + '_count');
+            throw new Error('Tempo esgotado em rejected/' + suffix + '; confira a Saga antes de repetir comandos.');
+          }
+          env.set(key, start); env.set(key + '_count', count);
+          pm.execution.setNextRequest(pm.info.requestId);
+          setTimeout(() => {}, interval);
+        }
+
+        check('Identidade e estado esperado', () => { const data = pm.response.json();
+        sameOrder(data.order_id, 'rejected_order_id');
+        waitFor(data.quote && data.quote.status === 'REJECTED', '11 Sem cobranca', () => { pm.expect(data.quote.version).to.equal(Number(requireValue('rejected_quote_version'))); pm.expect(data.charge).to.equal(null); pm.expect(data.payment).to.equal(null); pm.expect(data.payment_instructions).to.equal(undefined); }, false);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 7b2759d7-c7fe-5f3d-8248-2eaa7c996df9
+    name: rejected - 12 Reserva liberada
+    description: ''
+    url: '{{gateway_url}}/Orders/{{rejected_order_id}}/details'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Reserva confirmada pelo Compositor', () => {
+         const data = pm.response.json(); sameOrder(data.order.order_id, 'rejected_order_id');
+         pm.expect(data.partial).to.equal(false); pm.expect(data.issues).to.have.lengthOf(0);
+         pm.expect(data.order.status).to.equal('Finished'); pm.expect(data.reservation.status).to.equal('RELEASED');
+         pm.expect(data.reservation.materials).to.have.lengthOf(1); pm.expect(data.reservation.services).to.have.lengthOf(1);
+         pm.expect(data.reservation.materials[0].material_id).to.equal(requireValue('material_id'));
+         pm.expect(data.reservation.materials[0].quantity).to.equal(Number(requireValue('material_quantity')));
+         pm.expect(data.reservation.services[0].quantity).to.equal(Number(requireValue('service_quantity')));
+         pm.expect(data).not.to.have.property('payment_instructions');
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: c65f1617-237f-5fbc-ab40-9740aa70ddc3
+    name: rejected - 13 Saldo devolvido
+    description: ''
+    url: '{{gateway_url}}/Stock?id={{material_id}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Saldo disponivel e reservado conciliado', () => {
+         const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0];
+         sameOrder(row.id, 'material_id'); const quantity = Number(requireValue('material_quantity'));
+         pm.expect(row.amount).to.equal(Number(requireValue('rejected_initial_amount')) + (0) * quantity);
+         pm.expect(row.reservedAmount).to.equal(Number(requireValue('rejected_initial_reserved')) + (0) * quantity);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+- $kind: collection
+  name: 03 Pedido de alteracao
+  description: ''
+  items:
+  - $kind: http-request
+    id: 28d9d1b3-c1e3-59f6-a976-9483a5884ee8
+    name: revision - 00 Validar servico
+    description: ''
+    url: '{{gateway_url}}/Catalog?id={{service_id}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: |-
+        if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+        Object.keys(pm.environment.toObject()).filter(key => key.startsWith('revision_')).forEach(key => pm.environment.unset(key));
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+
+        check('Preco de referencia do servico', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); sameOrder(rows[0].id, 'service_id'); env.set('revision_service_cents', serviceCents(rows[0].hours, rows[0].pricePerHour).toString()); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 3b173d8f-d5e4-53f5-b897-0c36d3fc508d
+    name: revision - 01 Saldo inicial
+    description: ''
+    url: '{{gateway_url}}/Stock?id={{material_id}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+
+        check('Saldo inicial e total esperado', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0]; sameOrder(row.id, 'material_id');
+         const serviceQuantity = Number(requireValue('service_quantity')), quantity = Number(requireValue('material_quantity'));
+         pm.expect(row.amount).to.be.at.least(quantity); env.set('revision_initial_amount', row.amount); env.set('revision_initial_reserved', row.reservedAmount);
+         env.set('revision_expected_cents', (BigInt(requireValue('revision_service_cents')) * BigInt(serviceQuantity) + cents(row.price) * BigInt(quantity)).toString()); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: d6515e3f-358c-5c8c-aa1a-1685cd2c1ed3
+    name: revision - 02 Abrir OS
+    description: ''
+    url: '{{gateway_url}}/Orders'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    body:
+      type: json
+      content: |-
+        {
+          "customerId": "{{customer_id}}",
+          "vehicleId": "{{vehicle_id}}"
+        }
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 201', () => pm.response.to.have.status(201));
+        if (pm.response.code === 201) {
+        check('Nova OS e Location com stage', () => { const data = pm.response.json(); uuid(data.id); const location = pm.response.headers.get('Location'); const actual = pm.variables.replaceIn(pm.request.url.toString()); const resolved = require('url').resolve(actual, location); pm.expect(resolved).to.equal(pm.variables.get('gateway_url') + '/Orders/' + data.id + '/status'); env.set('revision_order_id', data.id); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 98055dfa-b924-57bf-88c6-5986bb26881b
+    name: revision - 03 Iniciar diagnostico
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/diagnosis/start'
+    method: PATCH
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 204', () => pm.response.to.have.status(204));
+        if (pm.response.code === 204) {
+
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: ba1f707f-78c2-50c2-b078-554cb5c6e496
+    name: revision - 04 Incluir servico
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/services'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    body:
+      type: json
+      content: '{"id":"{{service_id}}","value":{{service_quantity}}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 073556b1-45f6-5bd8-8a8d-7bc2413af53c
+    name: revision - 05 Incluir material
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/materials'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    body:
+      type: json
+      content: '{"id":"{{material_id}}","value":{{material_quantity}}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: fff9cead-cf1e-5e7c-8f7b-d61ebc289329
+    name: revision - 06 Concluir diagnostico
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/diagnosis/complete'
+    method: PATCH
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 202', () => pm.response.to.have.status(202));
+        if (pm.response.code === 202) {
+        check('Emissao solicitada', () => { const data = pm.response.json(); sameOrder(data.order_id, 'revision_order_id'); pm.expect(data.status).to.equal('WaitingForQuote'); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: a1a9e12f-e2bb-5412-b99b-ada22e69941d
+    name: revision - 07 Aguardar aprovacao
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/status'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+        function waitFor(ready, suffix, done, payment = false) {
+          const key = 'revision_poll_' + suffix;
+          if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+          const interval = Number(env.get('poll_interval_ms'));
+          const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+          const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+          if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+            env.unset(key); env.unset(key + '_count');
+            throw new Error('Tempo esgotado em revision/' + suffix + '; confira a Saga antes de repetir comandos.');
+          }
+          env.set(key, start); env.set(key + '_count', count);
+          pm.execution.setNextRequest(pm.info.requestId);
+          setTimeout(() => {}, interval);
+        }
+
+        check('Identidade e estado esperado', () => { const data = pm.response.json();
+        sameOrder(data.id, 'revision_order_id');
+        waitFor(data.status === 'WaitingForApproval', '07 Aguardar aprovacao', () => {  }, false);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: f499d24b-56d8-5a33-ad79-017328188910
+    name: revision - 08 Consultar orcamento
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/payment-details'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+        function waitFor(ready, suffix, done, payment = false) {
+          const key = 'revision_poll_' + suffix;
+          if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+          const interval = Number(env.get('poll_interval_ms'));
+          const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+          const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+          if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+            env.unset(key); env.unset(key + '_count');
+            throw new Error('Tempo esgotado em revision/' + suffix + '; confira a Saga antes de repetir comandos.');
+          }
+          env.set(key, start); env.set(key + '_count', count);
+          pm.execution.setNextRequest(pm.info.requestId);
+          setTimeout(() => {}, interval);
+        }
+
+        check('Identidade e estado esperado', () => { const data = pm.response.json();
+        sameOrder(data.order_id, 'revision_order_id');
+        waitFor(data.quote && data.quote.status === 'AWAITING_DECISION', '08 Consultar orcamento', () => { pm.expect(data.charge).to.equal(null); pm.expect(data.payment).to.equal(null);
+         pm.expect(data.quote.currency).to.equal('BRL');
+         pm.expect(cents(data.quote.total).toString()).to.equal(String(requireValue('revision_expected_cents')));
+         pm.expect(data.quote.items.filter(item => item.type === 'SERVICE')[0].quantity).to.equal(Number(requireValue('service_quantity')));
+         pm.expect(data.quote.items.filter(item => item.type === 'MATERIAL')[0].quantity).to.equal(Number(requireValue('material_quantity')));
+         env.set('revision_quote_version', data.quote.version); }, false);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: f2dae858-cec8-5ed4-8d11-b1f7693c6670
+    name: revision - 09 Decidir orcamento
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/quotes/{{revision_quote_version}}/request-changes'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    body:
+      type: json
+      content: |-
+        {
+          "comment": "{{revision_comment}}"
+        }
+    scripts:
+    - type: beforeRequest
+      code: |-
+        if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token localmente.'); }
+        if (!Number.isInteger(Number(pm.environment.get('revision_quote_version'))) || Number(pm.environment.get('revision_quote_version')) <= 0) { pm.execution.skipRequest(); throw new Error('Consulte a versao vigente primeiro.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Decisao da versao vigente', () => { const data = pm.response.json(); sameOrder(data.order_id, 'revision_order_id'); pm.expect(data.quote_version).to.equal(Number(requireValue('revision_quote_version'))); pm.expect(data.status).to.equal('CHANGES_REQUESTED'); env.set('revision_previous_version', data.quote_version); });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: ddfeae50-457f-5d05-a8b6-7c678090ee5b
+    name: revision - 10 Aguardar diagnostico
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/status'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+        function waitFor(ready, suffix, done, payment = false) {
+          const key = 'revision_poll_' + suffix;
+          if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+          const interval = Number(env.get('poll_interval_ms'));
+          const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+          const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+          if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+            env.unset(key); env.unset(key + '_count');
+            throw new Error('Tempo esgotado em revision/' + suffix + '; confira a Saga antes de repetir comandos.');
+          }
+          env.set(key, start); env.set(key + '_count', count);
+          pm.execution.setNextRequest(pm.info.requestId);
+          setTimeout(() => {}, interval);
+        }
+
+        check('Identidade e estado esperado', () => { const data = pm.response.json();
+        sameOrder(data.id, 'revision_order_id');
+        waitFor(data.status === 'InDiagnosis', '10 Aguardar diagnostico', () => {  }, false);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 69b428ff-c23b-574e-91b1-35eea2df5cdf
+    name: revision - 11 Reserva reaberta
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/details'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Reserva confirmada pelo Compositor', () => {
+         const data = pm.response.json(); sameOrder(data.order.order_id, 'revision_order_id');
+         pm.expect(data.partial).to.equal(false); pm.expect(data.issues).to.have.lengthOf(0);
+         pm.expect(data.order.status).to.equal('InDiagnosis'); pm.expect(data.reservation.status).to.equal('EDITABLE');
+         pm.expect(data.reservation.materials).to.have.lengthOf(1); pm.expect(data.reservation.services).to.have.lengthOf(1);
+         pm.expect(data.reservation.materials[0].material_id).to.equal(requireValue('material_id'));
+         pm.expect(data.reservation.materials[0].quantity).to.equal(Number(requireValue('material_quantity')));
+         pm.expect(data.reservation.services[0].quantity).to.equal(Number(requireValue('service_quantity')));
+         pm.expect(data).not.to.have.property('payment_instructions');
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 5727dbb0-6c1b-54be-a01b-a262d1c46118
+    name: revision - 12 Materiais mantidos
+    description: ''
+    url: '{{gateway_url}}/Stock?id={{material_id}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Saldo disponivel e reservado conciliado', () => {
+         const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0];
+         sameOrder(row.id, 'material_id'); const quantity = Number(requireValue('material_quantity'));
+         pm.expect(row.amount).to.equal(Number(requireValue('revision_initial_amount')) + (-1) * quantity);
+         pm.expect(row.reservedAmount).to.equal(Number(requireValue('revision_initial_reserved')) + (1) * quantity);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: f53831c7-0c0e-5161-8fd6-e6c372b48466
+    name: revision - 13 Acrescentar servico
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/services'
+    method: POST
+    headers:
+    - key: Accept
+      value: application/json
+    - key: Content-Type
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    body:
+      type: json
+      content: |-
+        {
+          "id": "{{service_id}}",
+          "value": 1
+        }
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Composicao revisada', () => env.set('revision_expected_cents', (BigInt(requireValue('revision_expected_cents')) + BigInt(requireValue('revision_service_cents'))).toString()));
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 54ed3673-af0d-596b-9927-e79d72cea3ba
+    name: revision - 14 Concluir novo diagnostico
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/diagnosis/complete'
+    method: PATCH
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 202', () => pm.response.to.have.status(202));
+        if (pm.response.code === 202) {
+
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: edadf801-f7ee-5dea-8a45-8d1a2d795840
+    name: revision - 15 Aguardar nova aprovacao
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/status'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+        function waitFor(ready, suffix, done, payment = false) {
+          const key = 'revision_poll_' + suffix;
+          if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+          const interval = Number(env.get('poll_interval_ms'));
+          const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+          const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+          if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+            env.unset(key); env.unset(key + '_count');
+            throw new Error('Tempo esgotado em revision/' + suffix + '; confira a Saga antes de repetir comandos.');
+          }
+          env.set(key, start); env.set(key + '_count', count);
+          pm.execution.setNextRequest(pm.info.requestId);
+          setTimeout(() => {}, interval);
+        }
+
+        check('Identidade e estado esperado', () => { const data = pm.response.json();
+        sameOrder(data.id, 'revision_order_id');
+        waitFor(data.status === 'WaitingForApproval', '15 Aguardar nova aprovacao', () => {  }, false);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 75749c4a-0e19-5ad1-955c-1a80b42279c7
+    name: revision - 16 Conferir nova versao
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/payment-details'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{customer_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+        function decimal(value) {
+          const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+          if (!match) throw new Error('Valor decimal positivo inválido.');
+          return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+        }
+        function roundedCents(coefficient, scale) {
+          if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+          const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+          return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+        }
+        function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+        function serviceCents(hours, hourlyRate) {
+          const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+          return roundedCents(h * r, hs + rs);
+        }
+        function waitFor(ready, suffix, done, payment = false) {
+          const key = 'revision_poll_' + suffix;
+          if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+          const interval = Number(env.get('poll_interval_ms'));
+          const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+          const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+          if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+            env.unset(key); env.unset(key + '_count');
+            throw new Error('Tempo esgotado em revision/' + suffix + '; confira a Saga antes de repetir comandos.');
+          }
+          env.set(key, start); env.set(key + '_count', count);
+          pm.execution.setNextRequest(pm.info.requestId);
+          setTimeout(() => {}, interval);
+        }
+
+        check('Identidade e estado esperado', () => { const data = pm.response.json();
+        sameOrder(data.order_id, 'revision_order_id');
+        waitFor(data.quote && data.quote.status === 'AWAITING_DECISION' && data.quote.version > Number(requireValue('revision_previous_version')), '16 Conferir nova versao', () => { pm.expect(cents(data.quote.total).toString()).to.equal(String(requireValue('revision_expected_cents'))); pm.expect(data.quote.currency).to.equal('BRL'); pm.expect(data.charge).to.equal(null); pm.expect(data.payment).to.equal(null); env.set('revision_quote_version', data.quote.version); }, false);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 0729752d-a2aa-594f-be29-f701fec2a0d0
+    name: revision - 17 Reserva bloqueada novamente
+    description: ''
+    url: '{{gateway_url}}/Orders/{{revision_order_id}}/details'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Reserva confirmada pelo Compositor', () => {
+         const data = pm.response.json(); sameOrder(data.order.order_id, 'revision_order_id');
+         pm.expect(data.partial).to.equal(false); pm.expect(data.issues).to.have.lengthOf(0);
+         pm.expect(data.order.status).to.equal('WaitingForApproval'); pm.expect(data.reservation.status).to.equal('LOCKED');
+         pm.expect(data.reservation.materials).to.have.lengthOf(1); pm.expect(data.reservation.services).to.have.lengthOf(1);
+         pm.expect(data.reservation.materials[0].material_id).to.equal(requireValue('material_id'));
+         pm.expect(data.reservation.materials[0].quantity).to.equal(Number(requireValue('material_quantity')));
+         pm.expect(data.reservation.services[0].quantity).to.equal(Number(requireValue('service_quantity')) + 1);
+         pm.expect(data).not.to.have.property('payment_instructions');
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript
+  - $kind: http-request
+    id: 79170305-d07d-5316-be4d-0fb348a5138c
+    name: revision - 18 Saldo continua reservado
+    description: ''
+    url: '{{gateway_url}}/Stock?id={{material_id}}'
+    method: GET
+    headers:
+    - key: Accept
+      value: application/json
+    auth:
+      type: bearer
+      credentials:
+      - key: token
+        value: '{{mechanic_token}}'
+    scripts:
+    - type: beforeRequest
+      code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token
+        localmente.'); }
+      language: text/javascript
+    - type: afterResponse
+      code: |-
+        function check(name, action) {
+          pm.test(name, () => {
+            try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+          });
+        }
+        const env = pm.environment;
+        function requireValue(key) {
+          const value = env.get(key);
+          if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+          return value;
+        }
+        function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+        function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+        check('HTTP 200', () => pm.response.to.have.status(200));
+        if (pm.response.code === 200) {
+        check('Saldo disponivel e reservado conciliado', () => {
+         const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0];
+         sameOrder(row.id, 'material_id'); const quantity = Number(requireValue('material_quantity'));
+         pm.expect(row.amount).to.equal(Number(requireValue('revision_initial_amount')) + (-1) * quantity);
+         pm.expect(row.reservedAmount).to.equal(Number(requireValue('revision_initial_reserved')) + (1) * quantity);
+        });
+        } else { pm.execution.setNextRequest(null); }
+      language: text/javascript

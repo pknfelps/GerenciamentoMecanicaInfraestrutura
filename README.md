@@ -4,7 +4,7 @@ Infraestrutura AWS em Terraform, manifestos Kubernetes, Gateway, SMTP4dev privad
 
 ## Unidades e arquitetura
 
-[Visão geral da Fase 4](docs/arquitetura/README.md) · [Topologia, rede e propriedade dos recursos](docs/arquitetura/topologia.md)
+[Visão geral da Fase 4](docs/arquitetura/README.md) · [Topologia, rede e propriedade dos recursos](docs/arquitetura/topologia.md) · [Modelo de README e checklist dos serviços](docs/documentacao/README.md)
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,9 @@ Hom/develop e Prd/main usam VPC e EKS distintos. Os tfvars atuais declaram um n�
 
 A Saga usa coreografia sobre filas SQS diretas. OS mantém o andamento e o histórico, Catálogo e Estoque confirma os efeitos na reserva, e Pagamento controla a emissão, a decisão e a cobrança. Cada serviço grava sua alteração e o evento de saída no próprio banco. A próxima etapa aguarda a confirmação do serviço responsável, como o consumo da reserva antes da cobrança ou a compensação antes do retorno ao diagnóstico.
 
-[Coreografia, transações locais e diagramas](docs/arquitetura/saga.md) · [Perfil e testes locais](local/saga/README.md)
+[Visão geral e repositórios](docs/arquitetura/README.md) · [Integrações HTTP, Invoke e SQS](docs/arquitetura/integracoes.md) · [Coreografia, transações locais e diagramas](docs/arquitetura/saga.md) · [Guia de SQS local, suítes e resultados](local/saga/README.md)
+
+[Índice dos contratos SQS por produtor, consumidor e versão](docs/arquitetura/integracoes.md#publicação-direta-nas-filas-dos-consumidores): schemas e exemplos dos 13 tipos por commit do produtor, incluindo compensação e e-mail operacional.
 
 ## BDD integrado
 
@@ -76,7 +78,7 @@ kubectl kustomize kubernetes/observability/hom
 kubectl kustomize kubernetes/observability/prd
 ```
 
-Esses comandos validam configuração; não aplicam recursos nem substituem plano AWS. Não há executável de aplicação, Dockerfile, Swagger ou Postman próprios neste repositório. Os Collectors usam imagens/layer oficiais; o contrato HTTP e as coleções pertencem aos repositórios das aplicações.
+Esses comandos validam configuração; não aplicam recursos nem substituem plano AWS. Não há executável de aplicação ou Dockerfile próprio neste repositório. Os Collectors usam imagens/layer oficiais. A [coleção Postman central da Fase 4](postman/README.md) fica em Infraestrutura; os serviços mantêm seus contratos de origem. A publicação do Swagger estático da release pertence à REQ-11-10.
 
 ## Pipelines e operação
 
@@ -197,7 +199,7 @@ Os destroys de hom/prd preservam bootstrap, buckets/artefatos, ECR, IAM, Secrets
 - [Collector Kubernetes](kubernetes/observability)
 - [Dashboards e alertas](observability/newrelic/README.md)
 - [Arquitetura e contratos](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/README.md)
-- [Swagger/Postman da API](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/postman/README.md)
+- [Postman central da Fase 4 e contrato avaliado](postman/README.md)
 - [OpenAPI da autenticação](https://github.com/pknfelps/GerenciamentoMecanicaServerless/blob/develop/contracts/openapi.json)
 
 O endpoint do ambiente é publicado em /mecanica/<ambiente>/gateway/v2/endpoint e no resumo do workflow Gateway. A interface SMTP4dev permanece privada, com acesso por port-forward autenticado em loopback; a caixa é efêmera e não envia mensagens externas.

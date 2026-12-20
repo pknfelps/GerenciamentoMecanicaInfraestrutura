@@ -6,3 +6,6 @@
 *.yaml text eol=lf
 *.yml text eol=lf
 *.md text eol=lf
+
+# Preserve the checksum of the archived OpenAPI bytes.
+postman/contracts/hom-validation.openapi.json -text whitespace=cr-at-eol

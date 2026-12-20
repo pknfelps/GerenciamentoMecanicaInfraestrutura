@@ -66,3 +66,7 @@ bootstrap/backend.hcl
 
 # Estado local do AWS Emulator
 /.aws-emulator/
+
+# Postman: local sessions and runner dependencies.
+postman/environments/*.local.environment.yaml
+postman/node_modules/
