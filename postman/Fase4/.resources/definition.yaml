@@ -1,0 +1,15 @@
+$kind: collection
+id: 187dca4c-e5cc-5910-9a3d-68175f8f7bc3
+name: Mecanica - Demonstracao Fase 4
+description: YAML v3. Tres roteiros independentes pelo mesmo Gateway, com dados de sessao somente locais. Status de Hom e release no README.
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      const env = pm.environment;
+      const gateway = String(env.get('gateway_url') || '').replace(/\/+$/, '');
+      if (!/^https?:\/\/[^\s?#]+\/[^/]+$/.test(gateway)) { pm.execution.skipRequest(); throw new Error('Preencha gateway_url com o Gateway atual, incluindo /hom.'); }
+      pm.variables.set('gateway_url', gateway);
+      for (const key of ['service_quantity','material_quantity','poll_interval_ms','poll_timeout_ms','payment_timeout_ms']) {
+        if (!Number.isSafeInteger(Number(env.get(key))) || Number(env.get(key)) <= 0) { pm.execution.skipRequest(); throw new Error('Preencha ' + key + ' com inteiro positivo.'); }
+      }
+    language: text/javascript

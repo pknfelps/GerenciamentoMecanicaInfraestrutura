@@ -1,0 +1,55 @@
+$kind: http-request
+id: 9d3af8ba-3e3a-5ef8-b3d4-cb4e25017459
+url: "{{gateway_url}}/Stock?id={{material_id}}"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{mechanic_token}}"
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      function decimal(value) {
+        const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+        if (!match) throw new Error('Valor decimal positivo inválido.');
+        return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+      }
+      function roundedCents(coefficient, scale) {
+        if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+        const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+        return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+      }
+      function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+      function serviceCents(hours, hourlyRate) {
+        const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+        return roundedCents(h * r, hs + rs);
+      }
+
+      check('Saldo inicial e total esperado', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); const row = rows[0]; sameOrder(row.id, 'material_id');
+       const serviceQuantity = Number(requireValue('service_quantity')), quantity = Number(requireValue('material_quantity'));
+       pm.expect(row.amount).to.be.at.least(quantity); env.set('rejected_initial_amount', row.amount); env.set('rejected_initial_reserved', row.reservedAmount);
+       env.set('rejected_expected_cents', (BigInt(requireValue('rejected_service_cents')) * BigInt(serviceQuantity) + cents(row.price) * BigInt(quantity)).toString()); });
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 2000

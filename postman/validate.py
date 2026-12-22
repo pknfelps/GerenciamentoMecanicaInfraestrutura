@@ -16,6 +16,40 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def load_collection(directory, root=True):
+    """Normaliza a estrutura nativa v3 para validação e exportação local."""
+    definition = directory / '.resources/definition.yaml'
+    collection = yaml.safe_load(definition.read_text(encoding='utf-8'))
+    require(collection['$kind'] == 'collection', f'Definição inválida: {definition}')
+    if not root:
+        collection['name'] = collection.get('name', directory.name)
+    collection['items'] = []
+    for path in directory.iterdir():
+        if path.name == '.resources':
+            continue
+        if path.is_dir():
+            item = load_collection(path, root=False)
+        elif path.name.endswith('.request.yaml'):
+            item = yaml.safe_load(path.read_text(encoding='utf-8'))
+            require(item['$kind'] == 'http-request', f'Requisição inválida: {path}')
+            item['name'] = item.get('name', path.name.removesuffix('.request.yaml'))
+            item['headers'] = [{'key': key, 'value': value} for key, value in item.get('headers', {}).items()]
+            if item.get('auth'):
+                item['auth']['credentials'] = [
+                    {'key': key, 'value': value} for key, value in item['auth'].get('credentials', {}).items()
+                ]
+        else:
+            continue
+        require(isinstance(item.get('order'), int), f'Ordem ausente ou inválida: {path}')
+        collection['items'].append(item)
+    orders = [item['order'] for item in collection['items']]
+    require(len(orders) == len(set(orders)), f'Ordem duplicada: {directory}')
+    collection['items'].sort(key=lambda item: item['order'])
+    for item in collection['items']:
+        del item['order']
+    return collection
+
+
 def walk(item):
     for child in item.get('items', []):
         if child['$kind'] == 'http-request':
@@ -67,7 +101,7 @@ def main():
             schema_file.write_bytes(response.read())
     require(hashlib.sha256(schema_file.read_bytes()).hexdigest() == lock['format_schema_sha256'], 'Schema Postman diferente da revisão conferida.')
     schema = json.loads(schema_file.read_bytes())
-    collection = yaml.safe_load((root / 'Fase4.collection.yaml').read_text(encoding='utf-8'))
+    collection = load_collection(root / 'Fase4')
     Draft7Validator.check_schema(schema)
     Draft7Validator(schema).validate(collection)
     environment = yaml.safe_load((root / 'environments/Hom.environment.yaml').read_text(encoding='utf-8'))

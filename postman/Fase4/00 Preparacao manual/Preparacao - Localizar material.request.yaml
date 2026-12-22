@@ -1,0 +1,36 @@
+$kind: http-request
+id: a207f5cd-ccaa-579b-9c4c-d8f6b27091bf
+url: "{{gateway_url}}/Stock?name={{material_name}}&brand={{material_brand}}"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{mechanic_token}}"
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      check('Material unico', () => { const rows = pm.response.json(); pm.expect(rows).to.have.lengthOf(1); uuid(rows[0].id); env.set('material_id', rows[0].id); });
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 7000

@@ -1,12 +1,12 @@
 # Demonstração da Fase 4 pelo Gateway
 
-[Coleção YAML v3](Fase4.collection.yaml) · [Ambiente Hom sem sessão](environments/Hom.environment.yaml) · [Contrato avaliado](contracts/hom-validation.openapi.json) · [Revisões e checksums](contract-lock.json)
+[Coleção YAML v3](Fase4/) · [Ambiente Hom sem sessão](environments/Hom.environment.yaml) · [Contrato avaliado](contracts/hom-validation.openapi.json) · [Revisões e checksums](contract-lock.json)
 
 Esta é a coleção central de demonstração em Infraestrutura: **61 requisições**, preparação de sessão e três pastas independentes. Substitui, para a Fase 4, os roteiros de orçamento de `GerenciamentoMecanicaSistema/postman`. O acervo anterior permanece como histórico; suas rotas `/budget`, exclusão de OS e probes não fazem parte desta coleção pelo Gateway.
 
 ## Formato e sessão local
 
-O formato versionado continua **Postman Collection v3 em YAML**. A coleção é um único arquivo com `items` ordenados e pastas explícitas; a ordem não depende do nome dos arquivos. Abra o repositório na Local View do Postman e selecione `Fase4.collection.yaml`. O [descritor local](../.postman/resources.yaml) registra a coleção sem reaproveitar IDs de workspace/coleções Cloud do repositório anterior. Não importe este YAML como Collection JSON v2.1.
+A coleção **Postman Collection v3 em YAML** usa o layout Native Git em `postman/Fase4/`, com um `.resources/definition.yaml` para cada pasta e um arquivo `*.request.yaml` por requisição. A propriedade `order` determina a ordem dentro de cada pasta. Abra o repositório na Local View do Postman e selecione a coleção indicada no [descritor local](../.postman/resources.yaml). No Postman CLI 1.102.0, execute `postman collection lint postman/Fase4` para validar o layout nativo.
 
 Copie o environment para um arquivo local ignorado pelo Git e renomeie seu `name` para identificar sua sessão:
 
@@ -29,7 +29,7 @@ Preencha os valores nessa cópia/na sessão local do Postman. Senhas, JWTs, cód
 | `payment_timeout_ms` | Padrão 300.000 ms; espera a consulta financeira confirmar a quitação. |
 | `revision_comment` | Comentário do pedido de alteração. |
 
-O ambiente anterior foi destruído; **não há endpoint atual de Hom validado nesta rodada**. Por isso `gateway_url` permanece vazio no template. Após o provisionamento, obtenha o valor atual pelo responsável pelo ambiente ou pelo parâmetro SSM `/mecanica/hom/gateway/v2/endpoint`, usando a identidade de leitura do ambiente. O hostname contido no snapshot OpenAPI é histórico e não deve ser copiado como configuração atual.
+O valor de `gateway_url` permanece vazio no template. Com Hom provisionado, obtenha o endpoint atual pelo responsável pelo ambiente ou pelo parâmetro SSM `/mecanica/hom/gateway/v2/endpoint`, usando a identidade de leitura do ambiente. O hostname contido no snapshot OpenAPI é histórico e não deve ser copiado como configuração atual.
 
 ## Preparação manual
 
@@ -68,7 +68,7 @@ Abre outra OS e envia `POST .../request-changes` com comentário. Espera `InDiag
 
 No Runner, `pm.execution.setNextRequest` repete **somente GETs** até o estado/versão esperados, respeitando intervalo, tempo e limite de tentativas. Um timeout interrompe o roteiro e informa a etapa; não repete abertura, decisão, conclusão ou entrega. Com o botão Send, envie novamente a consulta de espera depois da evolução do sistema; o encadeamento automático é uma função do Runner.
 
-As asserções conferem UUID da OS, versão, perfis previstos, quantidades, valores em BRL, ausência de cobrança na recusa/revisão, reserva e saldo. A resposta parcial do Compositor não é aceita como prova do efeito sobre a reserva. O total esperado é calculado dos preços/quantidades consultados, com arredondamento decimal por unidade para duas casas; não é copiado do orçamento retornado.
+As asserções conferem UUID da OS, versão, perfis previstos, quantidades, valores em BRL, ausência de cobrança na recusa/revisão, reserva e saldo. A resposta parcial do Compositor interrompe o roteiro. Na recusa e na revisão, são esperados somente os avisos `NOT_GENERATED` para cobrança/pagamento e, durante o retorno ao diagnóstico, para o próximo orçamento. O total esperado é calculado dos preços/quantidades consultados, com arredondamento decimal por unidade para duas casas; não é copiado do orçamento retornado.
 
 Um retorno HTTP inesperado ou uma asserção de negócio falha interrompe a sequência. Investigue a Saga antes de reenviar comandos. As variáveis locais e relatórios podem conter dados da sessão; mantenha-os fora do Git.
 
@@ -90,10 +90,10 @@ $env:POSTMAN_PYTHON = (Resolve-Path artifacts/postman/venv/Scripts/python.exe).P
 npm --prefix postman test
 ```
 
-Em Linux/macOS, use `artifacts/postman/venv/bin/python` para `POSTMAN_PYTHON`. O validador baixa/cacheia o [schema oficial v3](https://schema.postman.com/collection/json/v3.0.0/draft-07/collection.json) e exige o checksum registrado. Para usar uma cópia já conferida, informe `POSTMAN_SCHEMA` com seu caminho local.
+Em Linux/macOS, use `artifacts/postman/venv/bin/python` para `POSTMAN_PYTHON`. O validador normaliza os arquivos nativos em memória e baixa/cacheia o [schema oficial v3](https://schema.postman.com/collection/json/v3.0.0/draft-07/collection.json) e exige o checksum registrado. Para usar uma cópia já conferida, informe `POSTMAN_SCHEMA` com seu caminho local.
 
 Os testes executam os scripts reais no sandbox Postman/Newman **apenas contra um Gateway simulado em loopback**. O YAML v3 continua sendo a fonte versionada; um JSON v2.1 equivalente é gerado somente em `artifacts/postman/` para compatibilidade com o runner. Esse artefato não muda o formato da coleção nem certifica a importação/execução pelo cliente Postman em Hom.
 
 Os testes cobrem todas as requisições, os três finais, autenticação/preparação, polling e rejeições de dados incoerentes. Resultados estruturais e de scripts ficam em `artifacts/postman/structure-verification.json` e `scripts-verification.json`. Nenhum teste local usa credencial real ou chama o endpoint histórico do snapshot.
 
-[Evidência da REQ-11-09](../docs/evidencias/req-11-09-postman.md). A tarefa permanece **em revisão** até configurar o endpoint atual e executar os três roteiros pelo Gateway de Hom com dados de teste, registrar as revisões/execução e vincular a coleção ao contrato da release entregue.
+[Evidência da REQ-11-09](../docs/evidencias/req-11-09-postman.md). Os três roteiros foram exercitados em Hom com o Postman CLI 1.102.0 e dados de teste. A tarefa permanece **em revisão** até integrar a correção da coleção nativa e vinculá-la ao contrato da release entregue.

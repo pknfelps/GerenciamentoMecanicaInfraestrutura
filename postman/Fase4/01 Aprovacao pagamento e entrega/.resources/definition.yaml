@@ -1,0 +1,3 @@
+$kind: collection
+description: Pague o QR entre as duas partes. O teste nao confirma webhook nem simula quitacao no ambiente real.
+order: 2000

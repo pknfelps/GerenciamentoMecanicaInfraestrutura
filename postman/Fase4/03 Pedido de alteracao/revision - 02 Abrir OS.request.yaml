@@ -1,0 +1,44 @@
+$kind: http-request
+id: d6515e3f-358c-5c8c-aa1a-1685cd2c1ed3
+url: "{{gateway_url}}/Orders"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "customerId": "{{customer_id}}",
+      "vehicleId": "{{vehicle_id}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{mechanic_token}}"
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 201', () => pm.response.to.have.status(201));
+      if (pm.response.code === 201) {
+      check('Nova OS e Location com stage', () => { const data = pm.response.json(); uuid(data.id); const location = pm.response.headers.get('Location'); const actual = pm.variables.replaceIn(pm.request.url.toString()); const resolved = require('url').resolve(actual, location); pm.expect(resolved).to.equal(pm.variables.get('gateway_url') + '/Orders/' + data.id + '/status'); env.set('revision_order_id', data.id); });
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 3000

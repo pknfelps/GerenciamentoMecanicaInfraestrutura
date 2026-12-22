@@ -1,0 +1,82 @@
+$kind: http-request
+id: d98eab63-8827-58c4-8411-b18246469b4c
+url: "{{gateway_url}}/Orders/{{success_order_id}}/payment-details"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get('customer_token')) { pm.execution.skipRequest(); throw new Error('Preencha customer_token localmente.'); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+      function decimal(value) {
+        const match = String(value).match(/^(\d+)(?:\.(\d+))?$/);
+        if (!match) throw new Error('Valor decimal positivo inválido.');
+        return [BigInt(match[1] + (match[2] || '')), (match[2] || '').length];
+      }
+      function roundedCents(coefficient, scale) {
+        if (scale <= 2) return coefficient * 10n ** BigInt(2 - scale);
+        const divisor = 10n ** BigInt(scale - 2), whole = coefficient / divisor, rest = coefficient % divisor;
+        return whole + (rest * 2n > divisor || (rest * 2n === divisor && whole % 2n === 1n) ? 1n : 0n);
+      }
+      function cents(value) { const [n, scale] = decimal(value); return roundedCents(n, scale); }
+      function serviceCents(hours, hourlyRate) {
+        const [h, hs] = decimal(hours), [r, rs] = decimal(hourlyRate);
+        return roundedCents(h * r, hs + rs);
+      }
+      function waitFor(ready, suffix, done, payment = false) {
+        const key = 'success_poll_' + suffix;
+        if (ready) { env.unset(key); env.unset(key + '_count'); done(); return; }
+        const interval = Number(env.get('poll_interval_ms'));
+        const timeout = Number(env.get(payment ? 'payment_timeout_ms' : 'poll_timeout_ms'));
+        const start = Number(env.get(key) || Date.now()), count = Number(env.get(key + '_count') || 0) + 1;
+        if (Date.now() - start >= timeout || count > Math.ceil(timeout / interval)) {
+          env.unset(key); env.unset(key + '_count');
+          throw new Error('Tempo esgotado em success/' + suffix + '; confira a Saga antes de repetir comandos.');
+        }
+        env.set(key, start); env.set(key + '_count', count);
+        pm.execution.setNextRequest(pm.info.requestId);
+        setTimeout(() => {}, interval);
+      }
+
+      check('Identidade e estado esperado', () => { const data = pm.response.json();
+      sameOrder(data.order_id, 'success_order_id');
+      waitFor(data.charge && data.charge.status === 'PAID' && data.payment && data.payment.status === 'APPROVED', '15 Aguardar pagamento confirmado', () => { sameOrder(data.charge.charge_id, 'success_charge_id'); pm.expect(data.quote.status).to.equal('APPROVED'); pm.expect(data.charge.currency).to.equal('BRL'); pm.expect(data.charge.quote_version).to.equal(Number(requireValue('success_quote_version'))); pm.expect(cents(data.charge.amount).toString()).to.equal(String(requireValue('success_expected_cents'))); pm.expect(Number.isFinite(Date.parse(data.payment.confirmed_at))).to.equal(true); pm.expect(data.payment_instructions).to.equal(undefined); }, true);
+      });
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 1000

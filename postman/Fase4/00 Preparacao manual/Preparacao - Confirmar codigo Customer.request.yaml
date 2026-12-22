@@ -1,0 +1,42 @@
+$kind: http-request
+id: 71b151ed-52c0-569c-8952-62f7b2db18ff
+url: "{{gateway_url}}/customers/auth/verify-code"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "challengeId": "{{customer_challenge_id}}",
+      "code": "{{customer_code}}",
+      "document": "{{customer_document}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.environment.unset('customer_token'); if (!/^\d{8}$/.test(pm.environment.get('customer_code') || '')) { pm.execution.skipRequest(); throw new Error('Preencha customer_code localmente com o codigo recebido.'); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      check('JWT Customer recebido', () => { const token = pm.response.json(); pm.expect(token).to.match(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/); env.set('customer_token', token); });
+      } else { pm.execution.setNextRequest(null); }
+      pm.environment.unset('customer_code');
+    language: text/javascript
+order: 3000
