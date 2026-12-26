@@ -266,3 +266,42 @@ class SamBoundaryTests(TestCase):
             self.assertEqual(1, result)
             self.assertIn("remaining-dlq", summary.read_text(encoding="utf-8"))
             self.assertIn("shared/newrelic", json.loads(target.read_text())["preservedBoundaries"])
+
+
+class CommandsTransportTests(TestCase):
+    def test_only_successful_empty_list_queues_has_an_empty_response(self):
+        command = Commands(run=lambda args, **kwargs: CompletedProcess(args, 0, "", ""))
+        self.assertEqual({}, command.aws("sqs", "list-queues"))
+        for service, operation in [("sqs", "get-queue-url"), ("lambda", "list-event-source-mappings")]:
+            with self.subTest(operation=operation), self.assertRaisesRegex(QueryError, "InvalidJson"):
+                command.aws(service, operation)
+
+    def test_denied_and_malformed_list_queues_remain_blocked(self):
+        for status, output, error, expected in [
+            (1, "", "An error occurred (AccessDenied) when calling ListQueues", "AccessDenied"),
+            (0, "not-json", "", "InvalidJson")]:
+            command = Commands(run=lambda args, **kwargs: CompletedProcess(args, status, output, error))
+            with self.subTest(expected=expected), self.assertRaisesRegex(QueryError, expected):
+                command.aws("sqs", "list-queues")
+
+    def test_empty_cli_response_is_confirmed_with_each_queue_url(self):
+        for stage in ["os-removed", "catalogo-estoque-removed", "pagamento-removed", "base-ready"]:
+            cloud = FakeCloud()
+            original = cloud.aws
+            transport = Commands(run=lambda args, **kwargs: CompletedProcess(args, 0, "", ""))
+            def aws(*arguments):
+                if arguments[:2] == ("sqs", "list-queues"):
+                    return transport.aws(*arguments)
+                return original(*arguments)
+            cloud.aws = aws
+            result = RemovalCheck("hom", cloud, Path("unused")).check(stage)
+            with self.subTest(stage=stage):
+                self.assertTrue(all(item["state"] == "absent" for item in result["observations"]))
+                self.assertTrue(any(call[:2] == ("sqs", "get-queue-url") for call in cloud.calls))
+
+    def test_successful_empty_list_does_not_hide_denied_queue_confirmation(self):
+        cloud = FakeCloud()
+        cloud.errors[("sqs", "get-queue-url")] = "AccessDenied"
+        observations = RemovalCheck("hom", cloud, Path("unused")).check("os-removed")["observations"]
+        self.assertEqual("unknown", observations[0]["state"])
+        self.assertEqual("AccessDenied", observations[0]["reason"])

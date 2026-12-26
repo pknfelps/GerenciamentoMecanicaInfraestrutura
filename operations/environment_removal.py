@@ -47,8 +47,11 @@ class Commands:
         return result.stdout
 
     def aws(self, *arguments):
+        output = self.text(["aws", *arguments, "--region", REGION, "--output", "json", "--no-cli-pager"])
+        if arguments[:2] == ("sqs", "list-queues") and not output.strip():
+            return {}
         try:
-            return json.loads(self.text(["aws", *arguments, "--region", REGION, "--output", "json", "--no-cli-pager"]))
+            return json.loads(output)
         except json.JSONDecodeError:
             raise QueryError("InvalidJson") from None
 
