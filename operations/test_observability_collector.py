@@ -162,6 +162,33 @@ def payload(signal, run_id):
     return {SIGNALS[signal][0]: resources}
 
 
+def sqs_series(environment):
+    """Expected native CloudWatch series, derived from the provisioning contract."""
+    manifest = json.loads((ROOT / 'config/sqs-queues.json').read_text(encoding='utf-8'))
+    series = []
+    for queue in manifest['queues'].values():
+        for suffix in [queue['name_suffix'], queue['dlq_suffix']]:
+            series.append(('ApproximateAgeOfOldestMessage', f'mecanica-{environment}-{suffix}'))
+        series.append(('ApproximateNumberOfMessagesVisible', f"mecanica-{environment}-{queue['dlq_suffix']}"))
+    return series
+
+
+def sqs_payload(environment):
+    """Native receiver output shape; does not simulate GetMetricData or live AWS."""
+    metrics = []
+    for index, (metric, queue) in enumerate(sqs_series(environment)):
+        values = attributes({'Namespace': 'AWS/SQS', 'MetricName': metric, 'stat': 'Maximum',
+                             'private': 'PRIVATE_DO_NOT_EXPORT'})
+        values.append({'key': 'Dimensions', 'value': {'kvlistValue': {'values': attributes({
+            'QueueName': queue, 'private': 'PRIVATE_DO_NOT_EXPORT'})}}})
+        metrics.append({'name': 'amazonaws.com/AWS/SQS/' + metric, 'unit': 'wrong',
+                        'gauge': {'dataPoints': [{'timeUnixNano': str(time.time_ns()),
+                                                  'asDouble': index, 'attributes': values}]}})
+    return {'resourceMetrics': [{'resource': {'attributes': attributes({
+        'deployment.environment.name': 'wrong', 'cloud.region': 'wrong'})},
+        'scopeMetrics': [{'scope': {'name': 'cloudwatch-native-shape-fixture'}, 'metrics': metrics}]}]}
+
+
 class CollectorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -173,7 +200,7 @@ class CollectorTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.report['result'] = 'passed' if all(
             all(cls.report['environments'].get(environment, {}).get(key) == 'passed'
-                for key in ['overlay', 'native_validation', 'runtime']) for environment in ['hom', 'prd']) else 'failed'
+                for key in ['overlay', 'native_validation', 'runtime', 'sqs_contract', 'sqs_runtime']) for environment in ['hom', 'prd']) else 'failed'
         (OUTPUT / 'verification.json').write_text(json.dumps(cls.report, indent=2), encoding='utf-8')
 
     def test_overlays_and_base_lifecycle(self):
@@ -196,6 +223,25 @@ class CollectorTests(unittest.TestCase):
                 self.assertEqual(next(obj for obj in objects if obj['kind'] == 'Service')['spec']['type'], 'ClusterIP')
                 self.assertFalse(any(obj['kind'] == 'Secret' for obj in objects))
                 self.report['environments'][environment] = {'image': container['image'], 'overlay': 'passed'}
+
+    def test_sqs_queries_cover_the_provisioned_queues_and_dlqs(self):
+        for environment in ['hom', 'prd']:
+            with self.subTest(environment=environment):
+                _, _, values, files = render(environment)
+                config = substitute(yaml.safe_load(files['collector.yaml']), values)
+                metrics = config['receivers']['aws_cloudwatch/metrics']['metrics']
+                self.assertEqual(metrics['collection_interval'], '60s')
+                self.assertEqual(metrics['period'], '60s')
+                self.assertEqual(metrics['delay'], '10m')
+                self.assertNotIn('discovery', metrics)
+                queries = [query for query in metrics['queries'] if query['namespace'] == 'AWS/SQS']
+                self.assertCountEqual([(query['metric_name'], query['dimensions']['QueueName'])
+                                       for query in queries], sqs_series(environment))
+                for query in queries:
+                    self.assertEqual(query['stats'], ['Maximum'])
+                    self.assertEqual(set(query['dimensions']), {'QueueName'})
+                self.assertIn('aws_cloudwatch/metrics', config['service']['pipelines']['metrics/cloudwatch']['receivers'])
+                self.report['environments'].setdefault(environment, {})['sqs_contract'] = 'passed'
 
     def test_real_collector_validates_complete_overlays(self):
         for environment in ['hom', 'prd']:
@@ -228,8 +274,13 @@ class CollectorTests(unittest.TestCase):
             with self.subTest(environment=environment):
                 self.exercise(environment)
 
-    def exercise(self, environment):
-        name = 'req1001-test-' + uuid.uuid4().hex[:10]
+    def test_real_collector_exports_sqs_gauges_and_queue_dimensions(self):
+        for environment in ['hom', 'prd']:
+            with self.subTest(environment=environment):
+                self.exercise(environment, cloudwatch=True)
+
+    def exercise(self, environment, cloudwatch=False):
+        name = ('req1008-test-' if cloudwatch else 'req1001-test-') + uuid.uuid4().hex[:10]
         fixture_name = name + '-fixture'
         network = name + '-network'
         try:
@@ -242,14 +293,20 @@ class CollectorTests(unittest.TestCase):
             config = substitute(yaml.safe_load(files['collector.yaml']), values)
             # Keep actual OTLP processors, receiver and exporter. Replace only external dependencies.
             config['receivers'] = {'otlp': config['receivers']['otlp']}
-            config['service']['pipelines'] = {key: config['service']['pipelines'][key] for key in SIGNALS}
+            if cloudwatch:
+                pipeline = config['service']['pipelines']['metrics/cloudwatch']
+                pipeline['receivers'] = ['otlp']
+                config['service']['pipelines'] = {'metrics/cloudwatch': pipeline}
+            else:
+                config['service']['pipelines'] = {key: config['service']['pipelines'][key] for key in SIGNALS}
             needed = {processor for pipeline in config['service']['pipelines'].values() for processor in pipeline['processors']}
             config['processors'] = {key: value for key, value in config['processors'].items() if key in needed}
-            config['processors']['k8sattributes']['auth_type'] = 'kubeConfig'
+            if 'k8sattributes' in config['processors']:
+                config['processors']['k8sattributes']['auth_type'] = 'kubeConfig'
             destination = 'http://fixture:8080'
             config['exporters']['otlphttp/newrelic'].update(endpoint=destination, encoding='json')
-            directory = OUTPUT / environment
-            directory.mkdir(exist_ok=True)
+            directory = OUTPUT / environment / ('sqs' if cloudwatch else '.')
+            directory.mkdir(parents=True, exist_ok=True)
             (directory / 'runtime.yaml').write_text(yaml.safe_dump(config, sort_keys=False), encoding='utf-8')
             kubeconfig = {'apiVersion': 'v1', 'kind': 'Config', 'clusters': [{'name': 'test', 'cluster': {'server': destination}}],
                           'contexts': [{'name': 'test', 'context': {'cluster': 'test', 'user': 'test'}}], 'current-context': 'test',
@@ -273,8 +330,9 @@ class CollectorTests(unittest.TestCase):
                         self.fail('Collector did not become ready: ' + command('docker', 'logs', name)[-2000:])
                     time.sleep(0.2)
             run_id = uuid.uuid4().hex
-            for signal in SIGNALS:
-                request = Request(f'http://127.0.0.1:{port}/v1/{signal}', data=json.dumps(payload(signal, run_id)).encode(), headers={'Content-Type': 'application/json'})
+            for signal in (['metrics'] if cloudwatch else SIGNALS):
+                body = sqs_payload(environment) if cloudwatch else payload(signal, run_id)
+                request = Request(f'http://127.0.0.1:{port}/v1/{signal}', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
                 with urlopen(request, timeout=5) as response:
                     self.assertEqual(response.status, 200)
                     ack = json.load(response)
@@ -284,7 +342,8 @@ class CollectorTests(unittest.TestCase):
                         self.assertEqual(int(partial.get(key, 0)), 0)
             found = set()
             deadline = time.monotonic() + 12
-            while len(found) < 30 and time.monotonic() < deadline:
+            expected = len(sqs_series(environment)) if cloudwatch else 30
+            while len(found) < expected and time.monotonic() < deadline:
                 with urlopen(f'http://127.0.0.1:{fixture_port}/records', timeout=3) as response:
                     received = json.load(response)
                 for route, data, api_key in received:
@@ -293,6 +352,9 @@ class CollectorTests(unittest.TestCase):
                     self.assertIn(signal, SIGNALS)
                     for resource in data[SIGNALS[signal][0]]:
                         attrs = {item['key']: item['value'].get('stringValue') for item in resource['resource']['attributes']}
+                        if cloudwatch:
+                            self.inspect_sqs_resource(resource, environment, found)
+                            continue
                         self.assertEqual(attrs['validation.run_id'], run_id)
                         self.assertEqual(attrs['deployment.environment.name'], environment)
                         self.assertEqual(attrs['k8s.cluster.name'], f'mecanica-{environment}-eks')
@@ -309,17 +371,47 @@ class CollectorTests(unittest.TestCase):
                         self.assertEqual(sum(len(scope[records]) for scope in resource[scopes]), 1)
                         found.add((signal, service, mode))
                 time.sleep(0.1)
-            self.assertEqual(len(found), 30, f'Missing signals: {found}')
-            self.report['environments'].setdefault(environment, {}).update(runtime='passed', exported_signal_cases=len(found), services=SERVICES)
+            self.assertEqual(len(found), expected, f'Missing signals: {found}')
+            if cloudwatch:
+                self.assertEqual(found, set(sqs_series(environment)))
+                self.report['environments'].setdefault(environment, {}).update(sqs_runtime='passed', sqs_series=len(found))
+            else:
+                self.report['environments'].setdefault(environment, {}).update(runtime='passed', exported_signal_cases=len(found), services=SERVICES)
         finally:
             logs = subprocess.run(['docker', 'logs', name], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=20)
-            directory = OUTPUT / environment
-            directory.mkdir(exist_ok=True)
+            directory = OUTPUT / environment / ('sqs' if cloudwatch else '.')
+            directory.mkdir(parents=True, exist_ok=True)
             (directory / 'runtime.log').write_text(logs.stdout + logs.stderr, encoding='utf-8')
             fixture_logs = subprocess.run(['docker', 'logs', fixture_name], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=20)
             (directory / 'fixture.log').write_text(fixture_logs.stdout + fixture_logs.stderr, encoding='utf-8')
             subprocess.run(['docker', 'rm', '-f', name, fixture_name], capture_output=True, timeout=30)
             subprocess.run(['docker', 'network', 'rm', network], capture_output=True, timeout=20)
+
+
+    def inspect_sqs_resource(self, resource, environment, found):
+        attrs = {item['key']: item['value'].get('stringValue') for item in resource['resource']['attributes']}
+        self.assertEqual(attrs['deployment.environment.name'], environment)
+        self.assertEqual(attrs['cloud.region'], 'us-east-1')
+        self.assertEqual(attrs['cloud.provider'], 'aws')
+        self.assertEqual(attrs['cloud.account.id'], '121754142617')
+        expected = sqs_series(environment)
+        self.assertNotIn('PRIVATE_DO_NOT_EXPORT', json.dumps(resource))
+        for scope in resource['scopeMetrics']:
+            for metric in scope['metrics']:
+                self.assertTrue(metric['name'].startswith('amazonaws.com/AWS/SQS/'))
+                native = metric['name'].removeprefix('amazonaws.com/AWS/SQS/')
+                self.assertEqual(metric['unit'], 's' if native == 'ApproximateAgeOfOldestMessage' else '1')
+                self.assertIn('gauge', metric)
+                for point in metric['gauge']['dataPoints']:
+                    values = {item['key']: item['value'].get('stringValue') for item in point['attributes']}
+                    self.assertEqual(set(values), {'Namespace', 'MetricName', 'stat', 'QueueName'})
+                    self.assertEqual(values['Namespace'], 'AWS/SQS')
+                    self.assertEqual(values['MetricName'], native)
+                    self.assertEqual(values['stat'], 'Maximum')
+                    key = (native, values['QueueName'])
+                    self.assertIn(key, expected)
+                    self.assertEqual(float(point.get('asDouble', point.get('asInt', -1))), expected.index(key))
+                    found.add(key)
 
 
 if __name__ == '__main__':

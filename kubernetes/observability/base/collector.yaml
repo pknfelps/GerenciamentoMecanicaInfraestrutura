@@ -123,6 +123,67 @@ receivers:
           stats: [Average]
           dimensions:
             DBInstanceIdentifier: ${env:DATABASE_INSTANCE_IDENTIFIER}
+        # REQ-10-08: native gauges for all provisioned queues and their DLQs.
+        - namespace: AWS/SQS
+          metric_name: ApproximateAgeOfOldestMessage
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-os-inbox
+        - namespace: AWS/SQS
+          metric_name: ApproximateAgeOfOldestMessage
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-os-inbox-dlq
+        - namespace: AWS/SQS
+          metric_name: ApproximateNumberOfMessagesVisible
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-os-inbox-dlq
+        - namespace: AWS/SQS
+          metric_name: ApproximateAgeOfOldestMessage
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-catalogo-estoque-inbox
+        - namespace: AWS/SQS
+          metric_name: ApproximateAgeOfOldestMessage
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-catalogo-estoque-inbox-dlq
+        - namespace: AWS/SQS
+          metric_name: ApproximateNumberOfMessagesVisible
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-catalogo-estoque-inbox-dlq
+        - namespace: AWS/SQS
+          metric_name: ApproximateAgeOfOldestMessage
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-pagamento-inbox
+        - namespace: AWS/SQS
+          metric_name: ApproximateAgeOfOldestMessage
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-pagamento-inbox-dlq
+        - namespace: AWS/SQS
+          metric_name: ApproximateNumberOfMessagesVisible
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-pagamento-inbox-dlq
+        - namespace: AWS/SQS
+          metric_name: ApproximateAgeOfOldestMessage
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-email-operacional-inbox
+        - namespace: AWS/SQS
+          metric_name: ApproximateAgeOfOldestMessage
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-email-operacional-inbox-dlq
+        - namespace: AWS/SQS
+          metric_name: ApproximateNumberOfMessagesVisible
+          stats: [Maximum]
+          dimensions:
+            QueueName: mecanica-${env:DEPLOYMENT_ENVIRONMENT}-email-operacional-inbox-dlq
 processors:
   memory_limiter:
     check_interval: 1s
@@ -246,6 +307,7 @@ processors:
       - context: metric
         statements:
           - set(unit, "1")
+          - set(unit, "s") where name == "amazonaws.com/AWS/SQS/ApproximateAgeOfOldestMessage"
           - set(unit, "ms") where name == "amazonaws.com/AWS/ApiGateway/Latency" or name == "amazonaws.com/AWS/ApiGateway/IntegrationLatency" or name == "amazonaws.com/AWS/Lambda/Duration"
           - set(unit, "%") where name == "amazonaws.com/AWS/RDS/CPUUtilization"
           - set(unit, "By") where name == "amazonaws.com/AWS/RDS/FreeableMemory"
@@ -255,7 +317,8 @@ processors:
           - set(attributes["Stage"], attributes["Dimensions"]["Stage"]) where attributes["Dimensions"]["Stage"] != nil
           - set(attributes["FunctionName"], attributes["Dimensions"]["FunctionName"]) where attributes["Dimensions"]["FunctionName"] != nil
           - set(attributes["DBInstanceIdentifier"], attributes["Dimensions"]["DBInstanceIdentifier"]) where attributes["Dimensions"]["DBInstanceIdentifier"] != nil
-          - keep_keys(attributes, ["Namespace", "MetricName", "stat", "ApiName", "Stage", "FunctionName", "DBInstanceIdentifier"])
+          - set(attributes["QueueName"], attributes["Dimensions"]["QueueName"]) where attributes["Dimensions"]["QueueName"] != nil
+          - keep_keys(attributes, ["Namespace", "MetricName", "stat", "ApiName", "Stage", "FunctionName", "DBInstanceIdentifier", "QueueName"])
   batch:
     timeout: 1s
     send_batch_size: 512
