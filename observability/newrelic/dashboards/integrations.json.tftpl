@@ -1,6 +1,6 @@
 {
   "name": "Mecânica — Integrações e autenticação",
-  "description": "Autenticação, Gateway, Lambda, RDS e notificações pelos sinais existentes. Definição persistente em GerenciamentoMecanicaInfraestrutura/observability/newrelic.",
+  "description": "Autenticação, Gateway, Lambda, RDS e notificações pelos sinais existentes. Definição persistente em GerenciamentoMecanicaInfraestrutura/observability/newrelic. Aba Mensageria: SQS/DLQ, retentativas, compensação, Mercado Pago, e-mail e correlação por OS.",
   "permissions": "PUBLIC_READ_ONLY",
   "pages": [
     {
@@ -19,7 +19,7 @@
             "id": "viz.markdown"
           },
           "rawConfiguration": {
-            "text": "## Integrações e autenticação\nSelecione **hom** ou **prd** e o período global; sugestão: **60 minutos**. O filtro é de visualização, não de autorização. Última amostra histórica não comprova disponibilidade atual. Sem dados não equivale a zero ou ausência de falhas.\n**Autenticação OTLP:** solicitações de código e confirmações compõem o total de invocações; não são total de logins. Para autenticações concluídas, filtrar outcome=authenticated. As categorias code-requested/rate-limited identificam o novo fluxo. 400/401/429 são negativas esperadas; falhas técnicas são timeout/technical-failure. O login interno separa 5xx de 4xx. Durações em **ms**; a medição do handler inclui inicialização tardia quando ocorre e termina antes do flush.\n**CloudWatch:** atraso de coleta de **dez minutos**, mais publicação/exportação. Cada ponto mostra a última estatística de **60 segundos** no bucket; concorrência mostra o maior Maximum. Não são totais do período nem latências ponderadas do intervalo. CPU RDS em **%**, memória livre em **MiB**; contagens não são taxas. O seletor pode incluir dados de recursos já removidos.\n**Acessos técnicos:** operações PostgreSQL, SSM e Secrets Manager concluídas na aplicação/inicialização. As chamadas AWS incluem o resultado final das retentativas do SDK. O percentual considera failure + timeout sobre success + failure + timeout, excluindo cancelamentos. Uma falha SQL não equivale necessariamente a HTTP 500 ou indisponibilidade. Probes e leituras de telemetria ficam fora destes painéis. Ausência de dados não comprova saúde; operações interrompidas abruptamente podem não ser registradas."
+            "text": "## Integrações e autenticação\nSelecione **hom** ou **prd** e o período global; sugestão: **60 minutos**. O filtro é de visualização, não de autorização. Última amostra histórica não comprova disponibilidade atual. Sem dados não equivale a zero ou ausência de falhas.\n**Autenticação OTLP:** solicitações de código e confirmações compõem o total de invocações; não são total de logins. Para autenticações concluídas, filtrar outcome=authenticated. As categorias code-requested/rate-limited identificam o novo fluxo. 400/401/429 são negativas esperadas; falhas técnicas são timeout/technical-failure. O login interno separa 5xx de 4xx. Durações em **ms**; a medição do handler inclui inicialização tardia quando ocorre e termina antes do flush.\n**CloudWatch:** atraso de coleta de **dez minutos**, mais publicação/exportação. Cada ponto mostra a última estatística de **60 segundos** no bucket; concorrência mostra o maior Maximum. Não são totais do período nem latências ponderadas do intervalo. CPU RDS em **%**, memória livre em **MiB**; contagens não são taxas. O seletor pode incluir dados de recursos já removidos.\n**Acessos técnicos:** operações PostgreSQL, SSM e Secrets Manager concluídas na aplicação/inicialização. As chamadas AWS incluem o resultado final das retentativas do SDK. O percentual considera failure + timeout sobre success + failure + timeout, excluindo cancelamentos. Uma falha SQL não equivale necessariamente a HTTP 500 ou indisponibilidade. Probes e leituras de telemetria ficam fora destes painéis. Ausência de dados não comprova saúde; operações interrompidas abruptamente podem não ser registradas.\nA aba **Mensageria** acompanha os fluxos distribuídos. Consultas desta aba ainda filtradas por mecanica-api são históricas da Fase 3; não representam os novos microsserviços. As consultas de mecanica-auth e as fontes CloudWatch continuam separadas."
           }
         },
         {
@@ -598,6 +598,267 @@
           }
         }
       ]
+    },
+    {
+      "name": "Mensageria",
+      "description": "Saúde aproximada das filas e investigação dos resultados operacionais da Saga.",
+      "widgets": [
+        {
+          "title": "Sinais de mensageria e integrações",
+          "layout": {
+            "row": 1,
+            "column": 1,
+            "width": 12,
+            "height": 5
+          },
+          "visualization": {
+            "id": "viz.markdown"
+          },
+          "rawConfiguration": {
+            "text": "Selecione **ambiente**, **fila** e **emissores**. Fila restringe somente CloudWatch; emissores restringem os sinais operacionais. Os produtores e consumidores podem ser serviços distintos. **Sem dados não significa saúde.** SQS: gauges aproximados, atraso de pelo menos dez minutos e nenhuma soma de snapshots. As compensações são etapas por serviço/operação, não totais de casos distintos. E-mail Prd não possui a nova telemetria habilitada. Cole o UUID técnico da OS para investigar logs/traces; IDs nunca são dimensões das métricas."
+          }
+        },
+        {
+          "title": "Idade da fila e DLQ selecionadas (s)",
+          "layout": {
+            "row": 6,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.line"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT max(`amazonaws.com/AWS/SQS/ApproximateAgeOfOldestMessage`) AS 'Idade (s)' FROM Metric WHERE `cloud.account.id` = '121754142617' AND `cloud.region` = 'us-east-1' AND `deployment.environment.name` = {{environment}} AND Namespace = 'AWS/SQS' AND stat = 'Maximum' AND QueueName IN (concat('mecanica-', {{environment}}, '-', {{queue}}), concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq')) FACET QueueName TIMESERIES AUTO"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Mensagens visíveis na DLQ selecionada",
+          "layout": {
+            "row": 10,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.line"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT max(`amazonaws.com/AWS/SQS/ApproximateNumberOfMessagesVisible`) AS 'Visíveis' FROM Metric WHERE `cloud.account.id` = '121754142617' AND `cloud.region` = 'us-east-1' AND `deployment.environment.name` = {{environment}} AND Namespace = 'AWS/SQS' AND stat = 'Maximum' AND QueueName = concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq') FACET QueueName TIMESERIES AUTO"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Última amostra SQS por fila/métrica (UTC)",
+          "layout": {
+            "row": 14,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT toDatetime(latest(timestamp), 'yyyy-MM-dd HH:mm:ss', timezone: 'UTC') AS 'Amostra UTC' FROM Metric WHERE `cloud.account.id` = '121754142617' AND `cloud.region` = 'us-east-1' AND `deployment.environment.name` = {{environment}} AND Namespace = 'AWS/SQS' AND stat = 'Maximum' AND metricName IN ('amazonaws.com/AWS/SQS/ApproximateAgeOfOldestMessage', 'amazonaws.com/AWS/SQS/ApproximateNumberOfMessagesVisible') AND QueueName IN (concat('mecanica-', {{environment}}, '-', {{queue}}), concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq')) FACET QueueName, metricName LIMIT 12"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Entradas em FAILED por serviço e operação",
+          "layout": {
+            "row": 18,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.line"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sum(`mecanica.operations.terminal_failures`) AS 'Entradas em FAILED' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) FACET `service.name`, operation, operational_state LIMIT 50 TIMESERIES AUTO"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Retentativas agendadas por serviço e operação",
+          "layout": {
+            "row": 22,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.line"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sum(`mecanica.operations.events`) AS 'Retentativas observadas' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) AND outcome = 'retry_scheduled' FACET `service.name`, operation LIMIT 50 TIMESERIES AUTO"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Recuperações e retomadas observadas",
+          "layout": {
+            "row": 26,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sum(`mecanica.operations.events`) AS 'Resultados' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) AND outcome IN ('recovered', 'resumed') FACET `service.name`, operation, outcome LIMIT 50"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Etapas da compensação por proprietário — não somar casos",
+          "layout": {
+            "row": 30,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sum(`mecanica.operations.events`) AS 'Etapas observadas' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) AND outcome IN ('compensation_requested', 'compensated') FACET `service.name`, operation, outcome LIMIT 30"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Mercado Pago — resultados técnicos",
+          "layout": {
+            "row": 34,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sum(`mecanica.operations.events`) AS 'Resultados' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) AND operation IN ('mercado_pago.create', 'mercado_pago.read', 'mercado_pago.cancel', 'mercado_pago.refund') FACET `service.name`, operation, outcome LIMIT 40"
+              }
+            ]
+          }
+        },
+        {
+          "title": "E-mail — captura e retentativa observadas",
+          "layout": {
+            "row": 38,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sum(`mecanica.operations.events`) AS 'Resultados' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) AND operation = 'email.send' FACET `service.name`, outcome LIMIT 15"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Falhas técnicas observadas por operação",
+          "layout": {
+            "row": 42,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sum(`mecanica.operations.technical_failures`) AS 'Falhas observadas' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) FACET `service.name`, operation, outcome LIMIT 50"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Mensagens e falhas da OS selecionada (logs)",
+          "layout": {
+            "row": 46,
+            "column": 1,
+            "width": 12,
+            "height": 5
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT timestamp, `service.name`, operation, outcome, operational_state, attempt, message_id, operation_id, charge_id, quote_version, trace_id, span_id, `trace.id`, `span.id` FROM Log WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) AND order_id = {{order_id}} LIMIT 100"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Spans da OS selecionada",
+          "layout": {
+            "row": 51,
+            "column": 1,
+            "width": 12,
+            "height": 5
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT `trace.id`, `span.id`, name, `service.name`, message_id, operation_id, operation, outcome FROM Span WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) AND order_id = {{order_id}} LIMIT 100"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "variables": [
@@ -622,6 +883,117 @@
         {
           "title": "prd",
           "value": "prd"
+        }
+      ]
+    },
+    {
+      "name": "queue",
+      "title": "Fila SQS (e sua DLQ)",
+      "type": "ENUM",
+      "isMultiSelection": false,
+      "replacementStrategy": "STRING",
+      "defaultValues": [
+        {
+          "value": {
+            "string": "os-inbox"
+          }
+        }
+      ],
+      "items": [
+        {
+          "title": "os-inbox",
+          "value": "os-inbox"
+        },
+        {
+          "title": "catalogo-estoque-inbox",
+          "value": "catalogo-estoque-inbox"
+        },
+        {
+          "title": "pagamento-inbox",
+          "value": "pagamento-inbox"
+        },
+        {
+          "title": "email-operacional-inbox",
+          "value": "email-operacional-inbox"
+        }
+      ]
+    },
+    {
+      "name": "services",
+      "title": "Emissores dos sinais operacionais",
+      "type": "ENUM",
+      "isMultiSelection": true,
+      "replacementStrategy": "STRING",
+      "defaultValues": [
+        {
+          "value": {
+            "string": "mecanica-atendimento"
+          }
+        },
+        {
+          "value": {
+            "string": "mecanica-os"
+          }
+        },
+        {
+          "value": {
+            "string": "mecanica-catalogo-estoque"
+          }
+        },
+        {
+          "value": {
+            "string": "mecanica-pagamento"
+          }
+        },
+        {
+          "value": {
+            "string": "mecanica-compositor"
+          }
+        },
+        {
+          "value": {
+            "string": "mecanica-email"
+          }
+        }
+      ],
+      "items": [
+        {
+          "title": "mecanica-atendimento",
+          "value": "mecanica-atendimento"
+        },
+        {
+          "title": "mecanica-os",
+          "value": "mecanica-os"
+        },
+        {
+          "title": "mecanica-catalogo-estoque",
+          "value": "mecanica-catalogo-estoque"
+        },
+        {
+          "title": "mecanica-pagamento",
+          "value": "mecanica-pagamento"
+        },
+        {
+          "title": "mecanica-compositor",
+          "value": "mecanica-compositor"
+        },
+        {
+          "title": "mecanica-email",
+          "value": "mecanica-email"
+        }
+      ]
+    },
+    {
+      "name": "order_id",
+      "title": "UUID da OS para investigação",
+      "type": "STRING",
+      "isMultiSelection": false,
+      "replacementStrategy": "STRING",
+      "defaultValues": [
+        {
+          "value": {
+            "string": "00000000-0000-0000-0000-000000000000"
+          }
         }
       ]
     }
