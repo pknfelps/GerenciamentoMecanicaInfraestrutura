@@ -1,7 +1,7 @@
 resource "newrelic_alert_policy" "api_availability" {
   account_id          = var.new_relic_account_id
-  name                = "Mecânica — API sem réplica disponível"
-  incident_preference = "PER_CONDITION"
+  name                = "Mecânica — Serviço sem réplica disponível"
+  incident_preference = "PER_CONDITION_AND_TARGET"
 }
 
 resource "newrelic_nrql_alert_condition" "api_availability" {
@@ -10,9 +10,9 @@ resource "newrelic_nrql_alert_condition" "api_availability" {
   account_id = var.new_relic_account_id
   policy_id  = newrelic_alert_policy.api_availability.id
   type       = "static"
-  name       = "Mecânica — ${each.key} — API sem réplica disponível por dois minutos"
+  name       = "Mecânica — ${each.key} — Serviço sem réplica disponível por dois minutos"
   description = join(" ", [
-    "O Deployment default/deploy-gerenciamento-api não apresentou réplica disponível em duas janelas consecutivas de um minuto no ambiente ${each.key}.",
+    "Um dos cinco Deployments monitorados não apresentou réplica disponível em duas janelas consecutivas de um minuto no ambiente ${each.key}.",
     "Cada janela usa o máximo observado; escala intencional para zero também pode disparar. Silenciar manualmente durante manutenção planejada.",
     "Ausência de métrica não é zero: exclusão do Deployment ou interrupção da coleta não garante detecção de indisponibilidade por esta condição.",
     "Encerramento após dez minutos sem pontos indica ausência de sinal, não recuperação. Uma réplica disponível não comprova funcionamento ponta a ponta."
@@ -27,8 +27,8 @@ resource "newrelic_nrql_alert_condition" "api_availability" {
       WHERE metricName = 'k8s.deployment.available'
         AND `deployment.environment.name` = '${each.key}'
         AND `k8s.cluster.name` = 'mecanica-${each.key}-eks'
-        AND `k8s.namespace.name` = 'default'
-        AND `k8s.deployment.name` = 'deploy-gerenciamento-api'
+        AND (${join(" OR ", local.alert_workload_predicates)})
+      FACET `k8s.namespace.name`, `k8s.deployment.name`
     NRQL
   }
 
@@ -59,7 +59,7 @@ resource "newrelic_notification_channel" "api_availability" {
 
   property {
     key   = "subject"
-    value = "Mecânica — API sem réplica disponível — {{state}} — {{#each accumulations.conditionName}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}"
+    value = "Mecânica — Serviço sem réplica disponível — {{state}} — {{#each accumulations.conditionName}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}"
   }
 
   property {
@@ -69,7 +69,7 @@ resource "newrelic_notification_channel" "api_availability" {
       Condição e ambiente: {{#each accumulations.conditionName}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}
       Incidente: {{issuePageUrl}}
       Consulte o dashboard Operação da API e Kubernetes no mesmo ambiente e período: ${newrelic_one_dashboard_json.operations.permalink}
-      Confira réplicas desejadas/disponíveis, pods, readiness, reinícios e eventos do Deployment default/deploy-gerenciamento-api.
+      Identifique namespace e Deployment pelas facetas do incidente. Confira réplicas desejadas/disponíveis, pods, readiness, reinícios e eventos do workload correspondente.
       Escala intencional para zero também pode disparar; silenciar manualmente durante manutenção planejada. Não há recuperação automática por este alerta.
       Ausência de métrica não é zero. Encerramento por dez minutos sem pontos não comprova recuperação; uma réplica disponível não comprova funcionamento ponta a ponta.
     DETAILS
@@ -84,7 +84,7 @@ resource "newrelic_workflow" "api_availability" {
   muting_rules_handling = "DONT_NOTIFY_FULLY_OR_PARTIALLY_MUTED_ISSUES"
 
   issues_filter {
-    name = "Somente API sem réplica disponível"
+    name = "Somente Serviço sem réplica disponível"
     type = "FILTER"
 
     predicate {

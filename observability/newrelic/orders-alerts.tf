@@ -13,7 +13,7 @@ resource "newrelic_nrql_alert_condition" "orders_processing" {
   name       = "Mecânica — ${each.key} — Falha técnica no processamento de OS"
   description = join(" ", [
     "Pelo menos uma falha técnica nas ações HTTP de OS em cinco minutos no ambiente ${each.key}.",
-    "Erros de negócio e cancelamentos do cliente não entram nesta métrica.",
+    "A métrica de resultados operacionais é restrita a order.request/technical_failure de mecanica-os; erros de negócio e cancelamentos do cliente ficam fora.",
     "O encerramento após dez minutos sem pontos indica ausência de sinal e não comprova recuperação da API."
   ])
   runbook_url = "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/main/observability/newrelic/README.md#alerta-de-processamento-de-os"
@@ -21,11 +21,13 @@ resource "newrelic_nrql_alert_condition" "orders_processing" {
 
   nrql {
     query = <<-NRQL
-      SELECT sum(`mecanica.orders.processing.failures`)
+      SELECT sum(`mecanica.operations.technical_failures`)
       FROM Metric
-      WHERE metricName = 'mecanica.orders.processing.failures'
-        AND `service.name` = 'mecanica-api'
+      WHERE metricName = 'mecanica.operations.technical_failures'
+        AND `service.name` = 'mecanica-os'
         AND `deployment.environment.name` = '${each.key}'
+        AND operation = 'order.request'
+        AND outcome = 'technical_failure'
     NRQL
   }
 

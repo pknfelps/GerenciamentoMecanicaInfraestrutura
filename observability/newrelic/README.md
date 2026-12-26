@@ -1,6 +1,6 @@
 # Dashboards e alertas — New Relic
 
-Unidade Terraform persistente para três dashboards e cinco alertas, independente do descarte AWS. Terraform 1.15.9, provider newrelic/newrelic 3.99.3, região New Relic US, workspace default e backend shared/newrelic/terraform.tfstate.
+Unidade Terraform persistente para três dashboards, seis grupos de alertas ativos e um grupo histórico desativado, independente do descarte AWS. Terraform 1.15.9, provider newrelic/newrelic 3.99.3, região New Relic US, workspace default e backend shared/newrelic/terraform.tfstate.
 
 ## Dashboards
 
@@ -43,11 +43,11 @@ Um destino EMAIL compartilhado; canais/workflows próprios filtram o ID exato da
 
 ## Alerta de processamento de OS
 
-[orders-alerts.tf](orders-alerts.tf): soma de mecanica.orders.processing.failures >=1 em janela de 300 s, event_timer de 60 s e AT_LEAST_ONCE. Conta falha técnica HTTP de OS; negativas de negócio/cancelamento do cliente ficam fora.
+[orders-alerts.tf](orders-alerts.tf): soma de mecanica.operations.technical_failures >=1, restrita a mecanica-os/order.request/technical_failure, em janela de 300 s, event_timer de 60 s e AT_LEAST_ONCE. Conta falha técnica HTTP de OS; negativas de negócio/cancelamento do cliente ficam fora.
 
 ## Alerta de notificação de OS
 
-[order-notification-alerts.tf](order-notification-alerts.tf): soma de mecanica.orders.notifications com outcome=failure >=1 em 300 s, event_timer de 60 s e AT_LEAST_ONCE. Inclui consultas/montagem/envio e não desfaz o commit da OS.
+[order-notification-alerts.tf](order-notification-alerts.tf): condição histórica desativada (enabled=false) na REQ-10-10. O esgotamento distribuído usa FAILED da outbox e DLQ de e-mail. A consulta histórica preservada usa soma de mecanica.orders.notifications com outcome=failure >=1 em 300 s, event_timer de 60 s e AT_LEAST_ONCE. Inclui consultas/montagem/envio e não desfaz o commit da OS.
 
 No modo atual smtp, API/auth invocam EmailFunction e SMTP4dev captura a mensagem; sucesso não comprova entrega externa. Registros históricos simulated representam somente conclusão da simulação.
 
@@ -61,7 +61,7 @@ No modo atual smtp, API/auth invocam EmailFunction e SMTP4dev captura a mensagem
 
 ## Alerta de API sem réplica disponível
 
-[api-availability-alerts.tf](api-availability-alerts.tf): max(k8s.deployment.available) <1 no Deployment default/deploy-gerenciamento-api. Janelas de 60 s, event_flow com atraso de 60 s e ALL por 120 s. Uma réplica disponível dentro da janela impede classificá-la como inteiramente sem réplicas.
+[api-availability-alerts.tf](api-availability-alerts.tf): max(k8s.deployment.available) <1, por namespace/Deployment de Atendimento, OS, Catálogo e Estoque, Pagamento e Compositor, no cluster do ambiente. Janelas de 60 s, event_flow com atraso de 60 s e ALL por 120 s. Uma réplica disponível dentro da janela impede classificá-la como inteiramente sem réplicas.
 
 Escala intencional para zero também pode disparar; manutenção planejada exige silenciamento manual. Exclusão do Deployment/coleta pode produzir ausência, não uma medição de zero.
 
@@ -74,3 +74,7 @@ Os dashboards e alertas usam sinais existentes; não criam tráfego, carga ou a�
 ## Ampliação dos painéis — REQ-10-09
 
 O [guia de filtros, contratos e aceite](DASHBOARDS.md) descreve os indicadores distribuídos e as limitações das consultas. A configuração preserva as três entidades Terraform e o fluxo persistente existente. Validações locais aprovadas: 98 testes operacionais, um teste Terraform mockado, validate/fmt e actionlint. A publicação e as provas de dados/amostras nos painéis permanecem para o próximo Hom.
+
+## Disponibilidade e falhas definitivas — REQ-10-10
+
+O [runbook de alertas](ALERTS.md) detalha os seis grupos ativos, a condição histórica desativada, os gatilhos DLQ/FAILED e a política de ausência. O destino EMAIL existente é reutilizado; os novos workflows filtram apenas sua própria policy e respeitam silenciamentos. A preparação local passou em quatro testes Terraform mockados e 98 testes operacionais, sem falhos/ignorados. Publicação e provas reais de incidente/ausência permanecem pendentes de Hom.
