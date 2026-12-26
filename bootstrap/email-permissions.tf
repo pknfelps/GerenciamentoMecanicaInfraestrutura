@@ -81,7 +81,7 @@ locals {
         Action = [
           "ec2:DescribeVpcs", "ec2:DescribeSubnets", "ec2:DescribeSecurityGroups",
           "ec2:DescribeSecurityGroupRules", "ec2:DescribeNetworkInterfaces", "ec2:GetSecurityGroupsForVpc",
-          "logs:DescribeLogGroups", "lambda:ListFunctions", "eks:ListClusters"
+          "logs:DescribeLogGroups", "lambda:ListFunctions", "lambda:ListEventSourceMappings", "eks:ListClusters"
         ]
         Resource  = "*"
         Condition = { StringEquals = { "aws:RequestedRegion" = var.aws_region } }

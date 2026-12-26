@@ -36,7 +36,7 @@ Antes de `sam delete`, o template processado da própria stack é conferido: rec
 
 `environment_removal.py` grava `passed` ou `blocked`, etapa, ambiente e cada recurso `present`, `absent` ou `unknown`, no resumo e no artefato JSON. Resposta inválida, paginação incompleta, acesso negado e indisponibilidade interrompem o avanço. Recursos `deleting` ou `terminating` continuam presentes. Em SQS, a listagem é complementada por `GetQueueUrl` para os nomes do mapa, pois chamadas ainda podem funcionar durante a [exclusão assíncrona da fila](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_DeleteQueue.html).
 
-Corrija/remova a dependência indicada e repita o workflow da etapa. Se o estado mudou após a aprovação, gere e aprove um plano novo. Não há força de remoção, retirada de finalizadores, exclusão fora do proprietário ou espera automática por ENIs.
+Corrija/remova a dependência indicada e repita o workflow da etapa. Se o estado mudou após a aprovação, gere e aprove um plano novo. Os checks de pré-requisitos continuam pontuais. O descarte SAM aguarda a rede de Auth/Email por até 20 minutos, consultando a cada 15 segundos e interrompendo diante de erro de leitura. A retomada de Email em DELETE_FAILED pode reconciliar somente o logical ID EmailFunctionOperationalEmail após inventário regional completo provar a ausência do UUID. O workflow repete a exclusão padrão da stack com RetainResources restrito a esse ID ausente e aguarda sua conclusão.
 
 Quando a remoção já ocorreu e somente a confirmação ficou pendente, use `verify-removal` com o ambiente e a etapa. Essa entrada é somente leitura e permite registrar a conclusão sem recriar um plano que dependa de contratos/metadados já removidos. Ela também confirma que uma etapa ainda está bloqueada; não remove nem ignora dependências.
 
@@ -55,3 +55,15 @@ terraform -chdir=terraform test
 ```
 
 Use os providers simulados e inicialização local sem backend para esses testes. Eles cobrem dependência presente/ausente/desconhecida, reexecução, isolamento dos proprietários e proteção de recursos persistentes. O aceite de remoção real em Hom permanece para uma rodada provisionada.
+
+## Retomada após descarte parcial — REQ-09-13
+
+O adaptador aceita stdout vazio somente quando sqs list-queues termina com exit 0. A confirmação continua consultando GetQueueUrl dos nomes previstos, com conta explícita. Acesso negado, saída malformada e paginação incompleta bloqueiam. As regressões cobrem a camada Commands além das respostas de serviço já convertidas em dicionário.
+
+Se sam delete falhar em Email, operations/sam_removal.py valida novamente a identidade, o ambiente, a fronteira da stack, o ARN e o estado DELETE_FAILED. A recuperação exige exatamente o mapping EmailFunctionOperationalEmail em DELETE_FAILED e inventário completo sem seu UUID. Um vínculo presente ou uma consulta inconclusiva mantém a falha. O script produz o argumento de retomada e o relatório, e o workflow realiza DeleteStack STANDARD seguido de espera. Auth mantém o percurso normal de SAM.
+
+A role de Email ganha somente ListEventSourceMappings na região prevista, junto das leituras regionais existentes. A permissão de excluir mappings continua condicionada à função do ambiente. Bootstrap atualizado deve ser aplicado antes de utilizar a retomada na próxima rodada de Hom.
+
+Após SAM, a espera de rede de Auth e Email usa as mesmas observações de ENIs e regras de saída do verificador comum. O timeout mantém o resultado bloqueado e os relatórios de fronteira, retomada e rede ficam no artefato da execução.
+
+Publique primeiro a revisão de Infraestrutura e confira sua disponibilidade no GitHub. Em seguida fixe esse SHA tanto em uses quanto em infrastructure_revision dos seis repositórios chamadores. Integre Infraestrutura antes dos chamadores. A comprovação OIDC/IAM efetiva e a remoção real dos recursos pertencem à próxima subida e destruição autorizada de Hom.

@@ -78,3 +78,16 @@ run "email_telemetry_permissions_are_hom_only" {
     error_message = "As novas permissões devem respeitar os limites IAM e não acrescentar acesso a banco/JWT/configurações."
   }
 }
+
+run "email_recovery_can_inventory_mappings_only_in_the_requested_region" {
+  command = plan
+
+  assert {
+    condition = alltrue([for policy in local.email_provision_policies :
+      one([for statement in policy.Statement : statement if statement.Sid == "ReadRegionalMetadata"]).Resource == "*" &&
+      one([for statement in policy.Statement : statement if statement.Sid == "ReadRegionalMetadata"]).Condition.StringEquals["aws:RequestedRegion"] == var.aws_region &&
+      contains(one([for statement in policy.Statement : statement if statement.Sid == "ReadRegionalMetadata"]).Action, "lambda:ListEventSourceMappings")
+    ])
+    error_message = "A retomada pode inventariar mappings somente na região prevista, preservando as permissões de escrita por função."
+  }
+}
