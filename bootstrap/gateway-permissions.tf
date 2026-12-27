@@ -34,10 +34,11 @@ locals {
       {
         "Sid" : "InspectGatewayAliases",
         "Effect" : "Allow",
+        # GetAlias is authorized against the function ARN, even when asking for live.
         "Action" : ["lambda:GetAlias"],
         "Resource" : [
-          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:live",
-          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer:live"
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth",
+          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer"
         ]
       },
       {

@@ -11,24 +11,26 @@ variables {
   }
 }
 
-run "gateway_reads_and_grants_only_its_live_aliases" {
+run "gateway_reads_own_functions_and_grants_only_live_aliases" {
   command = plan
   assert {
     condition = alltrue([
       for environment, policy in local.gateway_policies :
-      alltrue([
-        for sid in ["GrantOnlyApiGatewayInvocation", "InspectGatewayAliases"] :
-        toset(one([for statement in policy.Statement : statement if statement.Sid == sid]).Resource) == toset([
-          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:live",
-          "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer:live"
-        ])
+      toset(one([for statement in policy.Statement : statement if statement.Sid == "GrantOnlyApiGatewayInvocation"]).Resource) == toset([
+        "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:live",
+        "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer:live"
       ]) &&
+      one([for statement in policy.Statement : statement if statement.Sid == "GrantOnlyApiGatewayInvocation"]).Action == ["lambda:AddPermission"] &&
       one([for statement in policy.Statement : statement if statement.Sid == "GrantOnlyApiGatewayInvocation"]).Condition.StringEquals["lambda:Principal"] == "apigateway.amazonaws.com" &&
+      toset(one([for statement in policy.Statement : statement if statement.Sid == "InspectGatewayAliases"]).Resource) == toset([
+        "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth",
+        "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-jwt-authorizer"
+      ]) &&
       one([for statement in policy.Statement : statement if statement.Sid == "InspectGatewayAliases"]).Action == ["lambda:GetAlias"] &&
       contains(one([for statement in policy.Statement : statement if statement.Sid == "ManageEnvironmentInvocationPermission"]).Resource,
       "arn:aws:lambda:${var.aws_region}:${var.aws_account_id}:function:${var.project_name}-${environment}-auth:*")
     ])
-    error_message = "Somente os aliases live do ambiente podem receber novas permissoes; manter a limpeza das permissoes numericas antigas."
+    error_message = "A leitura de aliases deve usar somente as duas funcoes do ambiente; somente live pode receber novas permissoes, preservando a limpeza das antigas."
   }
   assert {
     condition     = alltrue([for policy in local.gateway_policies : length(jsonencode(policy)) <= 6144])

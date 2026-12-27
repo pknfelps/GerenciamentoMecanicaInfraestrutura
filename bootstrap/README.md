@@ -38,7 +38,7 @@ A aplicação usa exclusivamente bootstrap.tfplan após revisão/aprovação. Um
 
 Base, banco, API, auth, email e Gateway recebem permissões próprias. Alterações em IAM necessárias a um novo consumidor devem ser aplicadas antes de seus workflows. As roles runtime continuam disponíveis para a limpeza de ENIs após remover funções.
 
-A REQ-08-09 restringe novas permissões de invocação do Gateway aos aliases `live` de Auth e Authorizer do próprio ambiente e permite consultar esses dois aliases com `lambda:GetAlias`. A remoção/leitura das permissões antigas de Auth por versão permanece disponível para a migração. Aplique o plano revisado do bootstrap antes da nova publicação de Auth e do próximo `gateway-provision`.
+A REQ-08-09 restringe novas permissões de invocação do Gateway aos aliases `live` de Auth e Authorizer do próprio ambiente. A ação de leitura `lambda:GetAlias` é autorizada nos ARNs não qualificados das duas funções, pois a AWS autoriza essa consulta pelo ARN da função; o resolvedor do Gateway consulta e confere especificamente os aliases `live`. A remoção/leitura das permissões antigas de Auth por versão permanece disponível para a migração. Aplique o plano revisado do bootstrap antes da nova publicação de Auth e do próximo `gateway-provision`.
 
 A REQ-09-13 acrescenta a identidade persistente de leitura `mecanica-{ambiente}-removal-check-github`, restrita ao workflow reutilizável de conferência de descarte. A base concede somente leitura nos namespaces previstos. As roles dos workloads mantêm o isolamento de edição; OS, Catálogo e Pagamento recebem exclusão somente das próprias filas/tabelas e acesso ao próprio backend/lock. Aplique o bootstrap antes da base na próxima subida. [Contrato de descarte](../operations/environment-removal.md).
 
