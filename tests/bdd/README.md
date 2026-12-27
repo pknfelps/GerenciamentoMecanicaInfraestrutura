@@ -31,3 +31,30 @@ O cenário local roda junto com a suíte BDD. O teste abaixo exercita separadame
 ```sh
 dotnet test tests/GerenciamentoMecanicaPagamento.Tests -p:BddMercadoPago=true --filter FullyQualifiedName~MercadoPagoWireMockTests
 ```
+
+## Evidência integrada em Hom — 21/12/2026
+
+A [execução BDD integrado nº 50944499614](https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/50944499614) concluiu com sucesso na revisão `599d6d626149bf8bd2bc4aedfe9b3da4655fd24e` da suíte. O [artefato bdd-hom-50944499614-1](https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/50944499614/artifacts/17500132725) contém `bdd-integrado.trx` e `revisoes.json`.
+
+A verificação do artefato em 22/12/2026 confirmou **2 cenários executados, 2 aprovados, zero falhos e zero não executados**.
+
+| Cenário na revisão avaliada | OS de teste (prefixo do UUID) | Duração no TRX | Resultado |
+| --- | --- | --- | --- |
+| [Aprovação, pagamento e entrega](https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/599d6d626149bf8bd2bc4aedfe9b3da4655fd24e/tests/bdd/Features/AtendimentoCompletoDaOs.feature) | `524edf64` | 12,899 s | `Delivered`, orçamento `APPROVED`, cobrança `PAID`, pagamento `APPROVED` |
+| [Recusa definitiva](https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/599d6d626149bf8bd2bc4aedfe9b3da4655fd24e/tests/bdd/Features/RecusaDefinitivaDaOs.feature) | `93912774` | 4,386 s | `Finished`, orçamento `REJECTED`, sem cobrança ou pagamento |
+
+Os UUIDs completos constam na saída dos testes no TRX. A conferência posterior pelo Gateway confirmou os estados finais e o saldo disponível de 8 unidades, ante 10 iniciais, com saldo reservado igual a zero. Os dois cenários terminaram dentro de 30 segundos; mantém-se o limite de 30 segundos por espera assíncrona e o intervalo de consulta de um segundo da suíte avaliada.
+
+| Componente | Revisão testada |
+| --- | --- |
+| Atendimento | `2126c479490f61157fe8059fb73caab8d7458ae9` |
+| OS e Compositor | `fa754d53c602e3018ca93c73b524b83e0cc3c108` |
+| Catálogo e Estoque | `690f8de3b24b9b06afe0aaf029980a97ae2dcdbf` |
+| Pagamento | `254e5f1c526fd2a995ed7a867e4dc094ef58802c` |
+| Gateway e suíte | `599d6d626149bf8bd2bc4aedfe9b3da4655fd24e` |
+
+A execução utilizou um WireMock privado em Hom e credenciais sintéticas. Após o teste, o perfil Staging de Pagamento foi restaurado e os recursos temporários e secrets BDD do GitHub foram removidos. A conferência de 22/12/2026 encontrou as mesmas revisões implantadas e os cinco workloads prontos.
+
+O SHA-256 do ZIP publicado confere com o registrado pelo GitHub (`b6b9aec4bd4d5bd8ec04d9bbd414538b83cf92fa24277b1e7270f7d5a5db6780`). O TRX tem SHA-256 `dbb883e613304949df9fe16d06c57f9127b90deefb80fcf6a85786bd36170169`. O artefato tinha validade até 22/03/2027 na conferência. Os arquivos brutos permanecem no artefato da execução.
+
+A execução integrada e sua evidência estão comprovadas. O fechamento formal da [REQ-07-06](https://app.notion.com/p/42490f7d0db681658422c7abe7ab238b) depende do aceite pendente da REQ-03-22.
