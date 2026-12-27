@@ -16,9 +16,14 @@
     "total": 0
   },
   "pending": [
-    "main integration",
+    "complete workflow correction integration",
     "GitHub Pages configuration/publication",
     "public URL acceptance",
     "link in actual release notes"
+  ],
+  "defaultBranchEntry": "minimal-dispatch-only",
+  "publicationBranches": [
+    "main",
+    "develop"
   ]
 }

@@ -40,15 +40,17 @@ A suíte tem seis testes: preservação dos bytes e conteúdo publicado; rejeiç
 O [workflow swagger-docs](../.github/workflows/swagger-docs.yml) segue o [fluxo oficial de Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), com Actions fixadas por commit:
 
 1. Em PR para develop/main, valida formalmente o OpenAPI, instala as dependências do lockfile, executa a suíte e gera o site. Preserva `swagger-site-<sha>` como artefato de revisão, com retenção de 14 dias; não publica em PR.
-2. No disparo manual, `publish: false` executa somente a preparação. A publicação exige `publish: true` e a branch **main**; a tentativa de publicar por develop falha antes do build.
-3. Antes da primeira publicação, configure a fonte de Pages como **GitHub Actions** e o Environment `github-pages` para permitir main. O workflow não habilita Pages automaticamente nem altera regras do ambiente.
-4. Integre os arquivos e o pacote candidato em main. Dispare `swagger-docs` na main com `publish: true`. O job de publicação depende do build aprovado e tem somente `pages: write` e `id-token: write`; não assume roles AWS.
+2. No disparo manual, `publish: false` executa somente a preparação. A publicação exige `publish: true` e uma das branches **main** ou **develop**; outras branches não publicam.
+3. Antes da primeira publicação, configure a fonte de Pages como **GitHub Actions** e o Environment `github-pages` para permitir a branch selecionada (main ou develop). O workflow não habilita Pages automaticamente nem altera regras do ambiente.
+4. Em **Use workflow from**, selecione **main** ou **develop**, com `publish: true`. A branch selecionada precisa conter o workflow completo, o site e o pacote candidato. Enquanto main contiver somente a entrada mínima, selecione develop; essa entrada não é alterada por esta correção. O job de publicação depende do build aprovado e tem somente `pages: write` e `id-token: write`; não assume roles AWS.
 5. Confira a URL emitida no resumo, a versão, as 43 operações e o modo de consulta. Complete o aceite público da REQ-11-10 somente após essa conferência.
 
-O workflow precisa existir na branch padrão para aparecer no disparo manual. Não há publicação automática em push nem workflow de deploy AWS nesta tarefa. A validação local não substitui a futura prova da URL pública.
+O workflow mínimo precisa existir na branch padrão para aparecer no disparo manual. Essa versão em main não faz checkout, build ou publicação e não solicita permissões; apenas informa que é necessário selecionar develop e encerra com erro, seguindo o padrão de Deploy/Destroy do projeto. O GitHub executa a definição da branch selecionada. O workflow completo aceita main e develop; uma entrada mínima apenas orienta a seleção da branch que já contém a implementação. O nome do workflow, o input `publish`, seu tipo e seu padrão são preservados. Não há publicação automática em push nem workflow de deploy AWS nesta tarefa. A validação local não substitui a futura prova da URL pública.
 
 ## Link na release e preservação
 
 O build gera `RELEASE-NOTES.md` junto ao site, com versão, estado de candidato, checksum, link para o Postman por SHA e a URL padrão prevista. Ao criar/atualizar a release, confira a URL efetivamente publicada e inclua esse trecho em suas notas. A página também oferece a lista de versões publicadas. Esta implementação não cria tag/release nem altera suas notas automaticamente.
 
 Se a versão selecionada mudar, atualize primeiro o pacote OpenAPI e o lock Postman e repita os testes. O build recusa apresentar outro pacote como se fosse o candidato já avaliado. [Evidências da REQ-11-10](../docs/evidencias/req-11-10.md).
+
+As duas branches publicam no mesmo site Pages: a última publicação bem-sucedida substitui a versão disponível. Elas não representam sites Hom/Prod separados. O grupo de concorrência de publicação é compartilhado e permanece sem cancelamento automático.
