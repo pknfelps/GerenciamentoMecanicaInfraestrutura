@@ -3,6 +3,10 @@ name: Service deploy to EKS
 on:
   workflow_call:
     inputs:
+      operation:
+        description: deploy or manual Hom namespace authorization validation (validate-access)
+        type: string
+        default: deploy
       environment:
         description: Deployment environment (hom or prd)
         required: true
@@ -78,7 +82,83 @@ env:
   AWS_PAGER: ''
 
 jobs:
+  request:
+    name: Check the requested operation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      REQUESTED_OPERATION: ${{ inputs.operation }}
+    steps:
+      - name: Guard operation, branch and environment
+        run: |
+          set -euo pipefail
+          case "$REQUESTED_OPERATION" in
+            deploy) ;;
+            validate-access)
+              [[ "$GITHUB_EVENT_NAME:$DEPLOY_ENVIRONMENT:$GITHUB_REF" == 'workflow_dispatch:hom:refs/heads/develop' ]] || {
+                echo '::error::Access validation requires manual develop/hom.'; exit 1;
+              } ;;
+            *) echo '::error::Unknown operation.'; exit 1 ;;
+          esac
+          case "$DEPLOY_ENVIRONMENT:$GITHUB_REF:$GITHUB_EVENT_NAME" in
+            hom:refs/heads/develop:push|hom:refs/heads/develop:workflow_dispatch|prd:refs/heads/main:push|prd:refs/heads/main:workflow_dispatch) ;;
+            *) echo '::error::Use develop/hom or main/prd with push or workflow_dispatch.'; exit 1 ;;
+          esac
+
+  access:
+    name: Validate namespace authorization with the deploy role
+    needs: request
+    if: inputs.operation == 'validate-access'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: us-east-1
+      AWS_ROLE_VARIABLE: ${{ inputs.aws_role_variable }}
+      ROLE_ARN: ${{ vars[inputs.aws_role_variable] }}
+    steps:
+      - name: Check out validation tools from this workflow revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .access-infrastructure
+          persist-credentials: false
+
+      - name: Check the owning repository, namespace and role variable
+        env:
+          INFRASTRUCTURE_REVISION: ${{ job.workflow_sha }}
+        run: python3 -B .access-infrastructure/operations/service_access.py select
+
+      - name: Authenticate the real deploy role with OIDC
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: ${{ vars[inputs.aws_role_variable] }}
+          allowed-account-ids: '121754142617'
+          role-session-name: service-access-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Prove allowed and forbidden namespace writes without persistence
+        id: probe
+        env:
+          INFRASTRUCTURE_REVISION: ${{ job.workflow_sha }}
+        run: python3 -B .access-infrastructure/operations/service_access.py run --report "$RUNNER_TEMP/service-access.json"
+
+      - name: Upload the namespace access evidence
+        if: ${{ always() && steps.probe.outcome != 'skipped' && steps.probe.outcome != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: namespace-access-${{ inputs.namespace }}-${{ inputs.environment }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/service-access.json
+          if-no-files-found: error
+          retention-days: 90
+
   evidence:
+    needs: request
+    if: inputs.operation == 'deploy'
     name: Verify the approved PR CI
     runs-on: ubuntu-24.04
     timeout-minutes: 10

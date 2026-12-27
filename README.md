@@ -146,6 +146,8 @@ O workflow aceita `develop` para `hom` e `main` para `prd`. A revisão deve pert
 
 As entradas ficam em `deploy.yml` nos quatro repositórios de serviço e em `deploy-compositor.yml` no repositório de OS. O Compositor usa `COMPOSITOR_AWS_ROLE_ARN` e sua própria imagem e namespace. Os dois workflows do repositório de OS entram na mesma fila de deploy para o ambiente da branch.
 
+A operação manual `validate-access` nesses cinco chamadores verifica o acesso da role real ao namespace próprio e a negação nos outros quatro, com criação de ConfigMap em dry-run no servidor. Ela aceita somente `develop/hom`, conserva o deploy como padrão e gera relatório por execução. [Como integrar e executar a validação de isolamento](operations/service-access.md). O aceite OIDC permanece para a próxima subida autorizada de Hom.
+
 O automático depende das variáveis de repositório `DEPLOY_AUTO_HOM` e `DEPLOY_AUTO_PRD`. Cada uma habilita somente o ambiente correspondente quando estiver com valor `true`. Variável ausente ou com valor `false` mantém o automático desativado para aquele ambiente e a CI segue rodando. Quando habilitado, o deploy aguarda a CI de push do próprio commit e verifica se o SHA ainda é a ponta da branch antes de autenticar na AWS.
 
 No disparo manual, selecione a branch do ambiente e forneça `environment`, `revision`, `ci_run_id` e a tentativa de CI, cujo padrão é `1`. O coordenador pode enviar `environment_lock` para que o deploy use o recibo da operação em andamento.
