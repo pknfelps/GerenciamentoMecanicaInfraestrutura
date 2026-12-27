@@ -1,0 +1,45 @@
+$kind: http-request
+id: 73180f90-62b8-5310-856f-257b80cfe88e
+url: "{{gateway_url}}/Orders/{{success_order_id}}/details"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{mechanic_token}}"
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      check('Reserva confirmada pelo Compositor', () => {
+       const data = pm.response.json(); sameOrder(data.order.order_id, 'success_order_id');
+       pm.expect(data.partial).to.equal(false); pm.expect(data.issues).to.have.lengthOf(0);
+       pm.expect(data.order.status).to.equal('Delivered'); pm.expect(data.reservation.status).to.equal('COMPLETED');
+       pm.expect(data.reservation.materials).to.have.lengthOf(1); pm.expect(data.reservation.services).to.have.lengthOf(1);
+       pm.expect(data.reservation.materials[0].material_id).to.equal(requireValue('material_id'));
+       pm.expect(data.reservation.materials[0].quantity).to.equal(Number(requireValue('material_quantity')));
+       pm.expect(data.reservation.services[0].quantity).to.equal(Number(requireValue('service_quantity')));
+       pm.expect(data).not.to.have.property('payment_instructions');
+      });
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 5000

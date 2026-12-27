@@ -1,0 +1,36 @@
+$kind: http-request
+id: 98055dfa-b924-57bf-88c6-5986bb26881b
+url: "{{gateway_url}}/Orders/{{revision_order_id}}/diagnosis/start"
+method: PATCH
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{mechanic_token}}"
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 204', () => pm.response.to.have.status(204));
+      if (pm.response.code === 204) {
+
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 4000

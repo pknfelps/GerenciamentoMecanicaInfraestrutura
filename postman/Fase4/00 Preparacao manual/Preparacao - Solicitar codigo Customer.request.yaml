@@ -1,0 +1,40 @@
+$kind: http-request
+id: c18f29c7-e424-56ac-8341-9d30e2f13460
+description: 202 não confirma cadastro nem envio. Leia o código no SMTP4dev privado, preencha customer_code localmente e execute a próxima chamada.
+url: "{{gateway_url}}/customers/auth/request-code"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "document": "{{customer_document}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: "['customer_token','customer_code','customer_challenge_id'].forEach(key => pm.environment.unset(key));"
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 202', () => pm.response.to.have.status(202));
+      if (pm.response.code === 202) {
+      check('Desafio generico recebido', () => { const data = pm.response.json(); uuid(data.challengeId); env.set('customer_challenge_id', data.challengeId); });
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 2000

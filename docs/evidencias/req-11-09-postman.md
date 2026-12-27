@@ -41,3 +41,22 @@ O [lock](../../postman/contract-lock.json) registra origem legada, revisões imu
 4. Vincular o contrato e a coleção à release entregue da REQ-11-08; atualizar o snapshot/lock se as revisões ou o contrato mudarem.
 
 Nenhum PR foi aberto e nenhuma CI foi consultada. A próxima tarefa executável do planejamento é **REQ-10-01**, configuração do Collector e exportação por ambiente; a recepção real no destino precisará de evidência própria. REQ-11-10 continua bloqueada pelo vínculo/publicação do contrato da REQ-11-08.
+
+
+## Validação em Hom — 22/12/2026
+
+O Postman CLI 1.102.0 reconhece o formato nativo da coleção em `postman/Fase4/`. A migração preserva a ordem, ID, método, URL, autenticação, headers e corpo das 61 requisições. Os scripts de três verificações de reserva foram ajustados para exigir os avisos previstos pelo Compositor: `NOT_GENERATED` para cobrança/pagamento e, durante o retorno ao diagnóstico, para a próxima proposta. Uma resposta parcial ou aviso diferente continua a falhar.
+
+- Lint nativo Postman CLI: 61 requisições, zero erros e avisos.
+- Validação estrutural e de contrato: 61 requisições e 16 corpos, checksums preservados.
+- Newman: 61/61 requisições distintas, 129 asserções aprovadas e nove falhas injetadas rejeitadas como esperado, inclusive aviso inesperado com resposta não parcial.
+- Preparação pelo Gateway atual: autenticação Mechanic e Customer, código no SMTP4dev privado e quatro consultas de referência aprovadas.
+- Recusa definitiva: `Finished`, proposta `REJECTED`, ausência de cobrança/pagamento, reserva `RELEASED` e saldo reconstituído. A consulta de reserva e saldo foi retomada na mesma OS após corrigir as asserções dos avisos esperados.
+- Pedido de alteração: nova versão de orçamento, de 1 para 2, valor de R$ 180,00 para R$ 300,00, reserva `LOCKED` e OS `WaitingForApproval`, sem cobrança.
+- Aprovação: proposta aprovada, reparo concluído e QR de cobrança em BRL de R$ 180,00, com estado `PENDING` e validade futura.
+
+Após corrigir a URL de webhook de Hom, foi executado o roteiro de aprovação em uma OS adicional. A cobrança expirada dessa OS foi substituída mediante autorização e quitação de teste. O webhook real `order.processed` foi recebido em 22/12/2026 às 14:49:29 UTC com HTTP 200 e a notificação ficou `PROCESSED` na primeira tentativa.
+
+As seis requisições finais passaram com 11 asserções. A consulta confirmou a cobrança `PAID` e o pagamento `APPROVED` vinculados à mesma OS, cobrança e versão. A entrega foi registrada com estado `Delivered`, reserva `COMPLETED` e saldo disponível reduzido de 4 para 2, com saldo reservado preservado em 2. As 61 requisições distintas foram exercitadas no Postman CLI nativo pelo Gateway atual.
+
+Na OS de uma tentativa anterior, o provedor confirmou o pagamento, mas a entrega da notificação recebeu HTTP 502 pela URL desatualizada. Duas simulações posteriores receberam HTTP 401; a cobrança anterior segue sem conciliação local e deve ser tratada operacionalmente. O resultado bem-sucedido corresponde à OS adicional. O vínculo ao contrato definitivo da release permanece pendente na REQ-11-08.

@@ -1,0 +1,3 @@
+$kind: collection
+description: Execute separadamente. A confirmacao Customer exige preencher o codigo recebido no SMTP4dev privado.
+order: 1000

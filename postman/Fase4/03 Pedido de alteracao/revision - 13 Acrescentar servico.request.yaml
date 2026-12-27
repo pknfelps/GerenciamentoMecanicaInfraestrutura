@@ -1,0 +1,44 @@
+$kind: http-request
+id: f53831c7-0c0e-5161-8fd6-e6c372b48466
+url: "{{gateway_url}}/Orders/{{revision_order_id}}/services"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "id": "{{service_id}}",
+      "value": 1
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{mechanic_token}}"
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      check('Composicao revisada', () => env.set('revision_expected_cents', (BigInt(requireValue('revision_expected_cents')) + BigInt(requireValue('revision_service_cents'))).toString()));
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 14000

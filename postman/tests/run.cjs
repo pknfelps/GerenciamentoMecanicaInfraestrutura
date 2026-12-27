@@ -139,8 +139,14 @@ function mock(fault = '') {
       }
       if (action === 'delivery') { assert.equal(order.status, 'WaitingForDelivery'); assert.equal(order.charge?.status, 'PAID'); order.status = 'Delivered'; state.deliveries++; return send(204); }
       if (action === 'details') {
+        const issues = [];
+        if (!order.charge) issues.push({ code: 'NOT_GENERATED', path: 'payment_details.charge' });
+        if (!order.payment) issues.push({ code: 'NOT_GENERATED', path: 'payment_details.payment' });
+        if (order.quote?.status === 'CHANGES_REQUESTED') issues.push({ code: 'NOT_GENERATED', path: 'payment_details.next_quote' });
+        if (fault === 'unexpected-issue') issues.push({ code: 'DATA_MISSING', path: 'customer' });
+        if (fault === 'partial') issues.push({ code: 'DEPENDENCY_UNAVAILABLE', path: 'reservation' });
         return send(200, { order: { order_id: order.id, status: order.status }, partial: fault === 'partial',
-          issues: fault === 'partial' ? [{ code: 'DEPENDENCY_UNAVAILABLE', path: 'reservation' }] : [],
+          issues,
           reservation: { status: order.reservation, services: [{ service_id: IDS.service, quantity: order.serviceQuantity }],
             materials: [{ material_id: IDS.material, quantity: order.materialQuantity }] }, payment_details: { quote: order.quote, charge: order.charge, payment: order.payment } });
       }
@@ -179,7 +185,7 @@ function mock(fault = '') {
     report.unique_requests_executed = executed.size;
     assert.equal(executed.size, flatten(collection).length);
   } finally { await new Promise(resolve => server.close(resolve)); }
-  for (const [fault, folderIndex] of [['wrong-total', 1], ['wrong-order', 1], ['wrong-location', 1], ['status-timeout', 1], ['payment-timeout', 1], ['stale-revision', 3], ['partial', 2], ['bad-code', 0]]) {
+  for (const [fault, folderIndex] of [['wrong-total', 1], ['wrong-order', 1], ['wrong-location', 1], ['status-timeout', 1], ['payment-timeout', 1], ['stale-revision', 3], ['partial', 2], ['unexpected-issue', 2], ['bad-code', 0]]) {
     const context = mock(fault);
     await new Promise(resolve => context.server.listen(0, '127.0.0.1', resolve));
     try {

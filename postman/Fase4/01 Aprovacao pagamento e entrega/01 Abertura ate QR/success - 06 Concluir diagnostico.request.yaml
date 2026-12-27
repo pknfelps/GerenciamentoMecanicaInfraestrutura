@@ -1,0 +1,36 @@
+$kind: http-request
+id: 867a6f00-a899-5b47-b8f3-b98ee73d84d8
+url: "{{gateway_url}}/Orders/{{success_order_id}}/diagnosis/complete"
+method: PATCH
+headers:
+  Accept: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{mechanic_token}}"
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get('mechanic_token')) { pm.execution.skipRequest(); throw new Error('Preencha mechanic_token localmente.'); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 202', () => pm.response.to.have.status(202));
+      if (pm.response.code === 202) {
+      check('Emissao solicitada', () => { const data = pm.response.json(); sameOrder(data.order_id, 'success_order_id'); pm.expect(data.status).to.equal('WaitingForQuote'); });
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 7000

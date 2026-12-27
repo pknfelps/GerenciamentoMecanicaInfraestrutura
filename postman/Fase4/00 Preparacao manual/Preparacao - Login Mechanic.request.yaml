@@ -1,0 +1,36 @@
+$kind: http-request
+id: 92caf45f-3742-5296-b251-9b4f334e3864
+url: "{{gateway_url}}/Authentication"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: "{{identity_body}}"
+scripts:
+  - type: beforeRequest
+    code: "pm.environment.unset('mechanic_token'); pm.variables.set('identity_body', JSON.stringify({name: pm.environment.get('mechanic_name'), password: pm.environment.get('mechanic_password'), role: 'Mechanic'}));"
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      function check(name, action) {
+        pm.test(name, () => {
+          try { action(); } catch (error) { pm.execution.setNextRequest(null); throw error; }
+        });
+      }
+      const env = pm.environment;
+      function requireValue(key) {
+        const value = env.get(key);
+        if (value === undefined || value === null || String(value).trim() === '') throw new Error('Preencha ' + key + ' localmente.');
+        return value;
+      }
+      function sameOrder(value, key) { pm.expect(value).to.equal(requireValue(key)); }
+      function uuid(value) { pm.expect(value).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); }
+
+      check('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      check('JWT Mechanic recebido', () => { const token = pm.response.json(); pm.expect(token).to.match(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/); env.set('mechanic_token', token); });
+      } else { pm.execution.setNextRequest(null); }
+    language: text/javascript
+order: 1000
