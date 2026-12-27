@@ -802,5 +802,16 @@
     "pknfelps/GerenciamentoMecanicaCatalogoEstoque": [],
     "pknfelps/GerenciamentoMecanicaPagamento": []
   },
-  "infrastructureRelease": null
+  "infrastructureRelease": null,
+  "followUpCoverage": {
+    "requirement": "REQ-06-08",
+    "evidence": "req-06-08-pacotes.json",
+    "passedLocally": 48,
+    "pending": 12,
+    "newlyAcceptedItems": [
+      "A11",
+      "A12"
+    ],
+    "note": "Original audit snapshot above is retained; new local reports do not establish release or rollout acceptance."
+  }
 }

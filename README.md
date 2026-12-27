@@ -215,3 +215,5 @@ A REQ-10-06 libera ao runtime de Pagamento somente Query no índice esparso Quot
 A REQ-10-07 limita à role de e-mail e à pipeline de Hom os acessos necessários ao Collector e ao segredo New Relic; Prd permanece sem esses novos acessos. [Evidências e validações locais](docs/evidencias/req-10-07.md). A ativação nos arquivos não executa deploy ou Terraform apply.
 
 A [auditoria documental dos artefatos](docs/evidencias/req-11-11.md) preenche a checklist do candidato, identifica as correções de links e separa a evidência histórica dos aceites pendentes da entrega final.
+
+A [coleta atual de cobertura](docs/evidencias/req-06-08.md) registra as revisões testadas, métricas por assembly e checksums dos quatro pacotes locais preparados para as releases; a publicação permanece pendente de revisão e seleção da versão.

@@ -2,7 +2,7 @@
 
 [Guia de aplicação](README.md) · [Modelo de README](modelo-readme.md) · [Arquitetura](../arquitetura/README.md)
 
-Pré-conferência da REQ-11-11 em 27/12/2026 para o candidato fase4-2026-12-27-rc1 e as correções locais dos READMEs: **40/60 itens documentais aprovados e 20/60 pendentes**. Ainda não é o aceite de uma release final. A existência de um arquivo no inventário não marca seu aceite. Cada campo de evidência deve identificar serviço, revisão e alvo verificável; dados de cobertura e deploy continuam pendentes até a respectiva execução/publicação.
+Pré-conferência da REQ-11-11 em 27/12/2026 para o candidato fase4-2026-12-27-rc1 e as correções locais dos READMEs: **48/60 itens aprovados localmente e 12/60 pendentes**, após a coleta atual de testes/cobertura da REQ-06-08. Ainda não é o aceite de uma release final. A existência de um arquivo no inventário não marca seu aceite. Cada campo de evidência deve identificar serviço, revisão e alvo verificável; dados de cobertura e deploy continuam pendentes até a respectiva execução/publicação.
 
 ## Critérios de conferência
 
@@ -20,8 +20,8 @@ Pré-conferência da REQ-11-11 em 27/12/2026 para o candidato fase4-2026-12-27-r
 | A08 | Dockerfile e comando de build identificados; imagem da entrega relacionada ao SHA e digest. | [ ] | [ ] | [ ] | [ ] |
 | A09 | Deployment, Services, ServiceAccount/configuração e overlays Hom/Prd vinculados à revisão; probes e namespace do proprietário identificados. | [x] | [x] | [x] | [x] |
 | A10 | CI/CD e destroy linkados, com finalidade e parâmetros/dependências explicados, incluindo acesso ao namespace e dados próprios. | [x] | [x] | [x] | [x] |
-| A11 | Comando de testes e dependências reais/simuladas descritos; resultado TRX e testes ignorados identificados na evidência. | [ ] | [ ] | [ ] | [ ] |
-| A12 | Cobertura de linhas do assembly de produção ≥ 80%, com filtro, linhas cobertas/executáveis, percentual e relatório preservado. | [ ] | [ ] | [ ] | [ ] |
+| A11 | Comando de testes e dependências reais/simuladas descritos; resultado TRX e testes ignorados identificados na evidência. | [x] | [x] | [x] | [x] |
+| A12 | Cobertura de linhas do assembly de produção ≥ 80%, com filtro, linhas cobertas/executáveis, percentual e relatório preservado. | [x] | [x] | [x] | [x] |
 | A13 | Release existente linkada no README, contendo referências ao relatório de cobertura, contrato e evidência de deploy da versão. | [ ] | [ ] | [ ] | [ ] |
 | A14 | Evidência do deploy informa SHA integrado/testado, digest, ambiente, execução/tentativa, namespace/Deployment e rollout observado. | [ ] | [ ] | [ ] | [ ] |
 | A15 | Links de arquitetura, contratos e evidências conferidos; pendências de Hom/release e limitações declaradas sem atribuir evidência indevida. | [x] | [x] | [x] | [x] |
@@ -48,12 +48,14 @@ Os oito ZIPs históricos foram novamente conferidos por SHA-256 e seus TRX/cober
 | Item | O que está verificado | O que falta |
 | --- | --- | --- |
 | A08 | Dockerfiles, comandos e digests do Hom histórico. | Relacionar a imagem à versão final selecionada, sem reutilizar digest antigo como prova do código atual. |
-| A11 | Comandos/dependências descritos; TRX histórico acessível e sem falhos/ignorados. | Evidência da suíte completa correspondente à revisão efetivamente selecionada para entrega. |
-| A12 | Os quatro relatórios históricos superam 80%; Compositor tem evidência complementar separada. | Relatório da revisão final e preservação na release (REQ-06-08). |
 | A13 | URLs e artefatos de Actions identificados. | Criar/publicar a release autorizada com anexos e vinculá-la aos READMEs. |
 | A14 | Cinco registros históricos têm SHA, digest, tentativa e revisão do Deployment. | Aceite do ciclo/revisões da entrega (REQ-08-12); três repositórios têm alterações de produção posteriores ao Hom registrado. |
 
 O acesso público do Swagger foi comprovado pela REQ-11-10. O vínculo em notas de release e os rótulos antigos de publicação ainda precisam ser integrados/fechados. AUTH-16 é uma validação de produção de outra entrega e exige janela autorizada; não é usada para contornar as dependências desta checklist.
+
+## Atualização de testes e cobertura — REQ-06-08
+
+[Coleta atual](../evidencias/req-06-08.md) · [Pacotes por SHA](../evidencias/req-06-08-pacotes.json). As cinco medições individuais passaram com no mínimo 80% e todos os testes executados/aprovados, sem falhos/ignorados. Foram preparados quatro assets locais verificáveis, com TRX/XML completos e hash por arquivo. A11/A12 estão aprovados para a pré-conferência local; publicação/preservação definitiva nas releases continua em A13. O aceite de imagem/ciclo permanece em A08/A14. Esta atualização não atribui um novo deploy aos SHAs testados localmente.
 
 ## Fontes por serviço
 
