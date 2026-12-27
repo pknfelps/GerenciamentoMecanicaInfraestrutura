@@ -1,25 +1,12 @@
 name: Verify environment readiness
 
 on:
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: develop/hom or main/prd
-        type: choice
-        default: hom
-        options: [hom, prd]
-        required: true
-      stage:
-        description: Cumulative readiness stage
-        type: choice
-        required: true
-        options: [base, data, applications, public-entry]
-      expectations:
-        description: Versioned readiness expectations JSON (operations/readiness.md)
-        type: string
-        required: true
   workflow_call:
     inputs:
+      expected_revision:
+        type: string
+        default: ''
+        description: Frozen repository SHA supplied by the coordinating operation
       environment:
         type: string
         required: true
@@ -51,6 +38,7 @@ jobs:
     outputs:
       result: ${{ steps.check.outputs.result }}
     env:
+      EXPECTED_REVISION: ${{ inputs.expected_revision }}
       TARGET_ENVIRONMENT: ${{ inputs.environment }}
       READINESS_STAGE: ${{ inputs.stage }}
       EXPECTATIONS: ${{ inputs.expectations }}
@@ -62,6 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = pknfelps/GerenciamentoMecanicaInfraestrutura
+          [[ -z "$EXPECTED_REVISION" || "$EXPECTED_REVISION" == "$GITHUB_SHA" ]]
           case "$TARGET_ENVIRONMENT:$GITHUB_REF" in
             hom:refs/heads/develop|prd:refs/heads/main) ;;
             *) echo '::error::Use develop/hom or main/prd.'; exit 1 ;;

@@ -224,7 +224,7 @@ class AccessWorkflowTests(unittest.TestCase):
 
     def test_validation_is_a_separate_job_and_deploy_keeps_its_ci_dependency(self):
         jobs = self.workflow["jobs"]
-        self.assertEqual(jobs["evidence"]["if"], "inputs.operation == 'deploy'")
+        self.assertEqual(jobs["evidence"]["if"], "contains(fromJSON('[\"deploy\",\"provision-resources\"]'), inputs.operation)")
         self.assertEqual(jobs["evidence"]["needs"], "request")
         self.assertEqual(jobs["deploy"]["needs"], "evidence")
         self.assertEqual(jobs["access"]["needs"], "request")

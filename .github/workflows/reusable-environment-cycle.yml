@@ -1,0 +1,115 @@
+name: Environment cycle coordinator
+run-name: Environment cycle / ${{ inputs.environment }} / ${{ inputs.operation }} / ${{ inputs.mode }} / ${{ inputs.operation_id }}
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
+      environment:
+        type: string
+        required: true
+      operation:
+        type: string
+        required: true
+      revisions:
+        type: string
+        required: true
+      operation_id:
+        type: string
+      retry_steps:
+        type: string
+        default: '[]'
+      recovery_runs:
+        type: string
+        default: '{}'
+      recovery_reason:
+        type: string
+      expected_revision:
+        type: string
+    secrets:
+      COORDINATOR_APP_PRIVATE_KEY:
+        required: false
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  coordinate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CYCLE_MODE: ${{ inputs.mode }}
+      CYCLE_ENVIRONMENT: ${{ inputs.environment }}
+      CYCLE_OPERATION: ${{ inputs.operation }}
+      CYCLE_REVISIONS: ${{ inputs.revisions }}
+      CYCLE_OPERATION_ID: ${{ inputs.operation_id }}
+      CYCLE_RETRY_STEPS: ${{ inputs.retry_steps || '[]' }}
+      CYCLE_RECOVERY_RUNS: ${{ inputs.recovery_runs || '{}' }}
+      CYCLE_RECOVERY_REASON: ${{ inputs.recovery_reason }}
+      EXPECTED_REVISION: ${{ inputs.expected_revision }}
+      AWS_PAGER: ''
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Freeze the requested operation before credentials
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = pknfelps/GerenciamentoMecanicaInfraestrutura
+          case "$CYCLE_ENVIRONMENT:$GITHUB_REF" in hom:refs/heads/develop|prd:refs/heads/main) ;; *) exit 1 ;; esac
+          [[ -z "$EXPECTED_REVISION" || "$EXPECTED_REVISION" == "$GITHUB_SHA" ]]
+          python3 -B - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'operations')
+          from cycle_model import contract
+          plan = contract({'schemaVersion':1,'environment':os.environ['CYCLE_ENVIRONMENT'],'operation':os.environ['CYCLE_OPERATION'],'revisions':json.loads(os.environ['CYCLE_REVISIONS'])})
+          if plan['revisions']['infrastructure'] != os.environ['GITHUB_SHA']:
+              raise SystemExit('Infrastructure SHA differs from selected operation.')
+          Path(os.environ['RUNNER_TEMP'], 'cycle-plan.json').write_text(json.dumps(plan), encoding='utf-8')
+          PY
+      - name: Check GitHub App configuration
+        if: inputs.mode != 'plan'
+        env:
+          APP_CLIENT_ID: ${{ vars.COORDINATOR_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.COORDINATOR_APP_PRIVATE_KEY }}
+        run: test -n "$APP_CLIENT_ID" && test -n "$APP_PRIVATE_KEY"
+      - name: Create scoped short-lived GitHub App token
+        if: inputs.mode != 'plan'
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        with:
+          client-id: ${{ vars.COORDINATOR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.COORDINATOR_APP_PRIVATE_KEY }}
+          owner: pknfelps
+          repositories: GerenciamentoMecanicaInfraestrutura,GerenciamentoMecanicaBancoDados,GerenciamentoMecanicaServerless,GerenciamentoMecanicaAtendimento,GerenciamentoMecanicaOS,GerenciamentoMecanicaCatalogoEstoque,GerenciamentoMecanicaPagamento
+          permission-actions: write
+          permission-contents: read
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        if: inputs.mode != 'plan'
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-coordinator-github
+          allowed-account-ids: '121754142617'
+          role-session-name: coordinator-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Coordinate only the selected operation
+        env:
+          COORDINATOR_GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          python3 -B operations/cycle.py "$CYCLE_MODE" --plan "$RUNNER_TEMP/cycle-plan.json" --report "$RUNNER_TEMP/cycle.json" \
+            --operation-id "$CYCLE_OPERATION_ID" --retry-steps "$CYCLE_RETRY_STEPS" --recovery-runs "$CYCLE_RECOVERY_RUNS" --reason "$CYCLE_RECOVERY_REASON"
+      - name: Preserve the coordination record
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: environment-cycle-${{ inputs.environment }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cycle.json
+          if-no-files-found: ignore
+          retention-days: 90

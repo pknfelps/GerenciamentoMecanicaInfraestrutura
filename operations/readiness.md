@@ -1,6 +1,6 @@
 # Prontidão por etapa — REQ-09-12
 
-`operations/readiness.py` confere o estado e a versão esperados sem provisionar recursos. `reusable-readiness.yml` oferece o mesmo contrato por disparo manual e workflow_call. Um resultado diferente de `ready` termina com exit 1: jobs dependentes devem usar `needs` e exigir sucesso, sem `continue-on-error`.
+`operations/readiness.py` confere o estado e a versão esperados sem provisionar recursos. `verify-readiness.yml` oferece a entrada manual e chama `reusable-readiness.yml`, que conserva o contrato workflow_call e a identidade OIDC restrita ao reutilizável. Um resultado diferente de `ready` termina com exit 1: jobs dependentes devem usar `needs` e exigir sucesso, sem `continue-on-error`.
 
 ## Etapas e expectativas
 
@@ -29,7 +29,7 @@ O contrato exige revisões Git completas, hashes dos schemas, referências ECR p
 
 `base-provision` depende do gate `base` antes de liberar sua chamada opcional de Gateway. O reutilizável dos serviços verifica a fila/DLQ própria de OS/Catálogo/Pagamento e as tabelas/índices de Pagamento antes de aplicar o workload; a inicialização PostgreSQL conserva a exigência de Job concluído antes do rollout. `gateway-provision` verifica, após apply, a entrada pública do mapa completo usando outputs Terraform aprovados. O piloto/monólito mantém suas validações específicas e registra que o gate completo não foi executado; não constitui aceite do mapa completo.
 
-Os modos internos `owner-data` e `gateway` são verificações pontuais sob as roles proprietárias atuais. Não equivalem, isoladamente, ao resultado cumulativo `data` ou `public-entry`. O resultado cumulativo fica no workflow reutilizável. A coordenação integral entre proprietários, a trava da operação e a retomada são escopo da REQ-08-10; este trabalho não declara esse coordenador implementado. Antes de liberar uma dependência, revalidar a mesma seleção congelada e evitar deploy/descarte concorrente. Um relatório é uma observação pontual, não monitoramento contínuo.
+Os modos internos `owner-data` e `gateway` são verificações pontuais sob as roles proprietárias atuais. Não equivalem, isoladamente, ao resultado cumulativo `data` ou `public-entry`. O resultado cumulativo fica no workflow reutilizável. A coordenação integral entre proprietários, a trava da operação e a retomada são escopo da REQ-08-10; o preparo do coordenador e sua integração estão em [environment-cycle.md](environment-cycle.md), com aceite real ainda pendente. Antes de liberar uma dependência, revalidar a mesma seleção congelada e evitar deploy/descarte concorrente. Um relatório é uma observação pontual, não monitoramento contínuo.
 
 ## Identidade de leitura
 
@@ -47,7 +47,7 @@ GetFunctionConfiguration pode devolver configurações de ambiente em memória; 
 4. Executar BancoDados e os proprietários com essas revisões. Guardar os recibos. Os dados/filas de OS, Catálogo e Pagamento precisam ser provisionados pelos respectivos proprietários antes de seus deploys; o gate detecta ausência e não provisiona automaticamente.
 5. Conferir `data`, `applications` e `public-entry` com o mesmo contrato congelado. Guardar os artefatos, as execuções e as revisões no Notion. Comprovar falhas controladas de pré-requisito somente numa rodada autorizada.
 
-Para abrir o botão manual no GitHub Actions, registrar depois uma versão mínima deste workflow na branch padrão, seguindo o padrão de stubs do projeto. A chamada reutilizável de base-provision funciona na revisão integrada de develop sem esse botão. Esta tarefa não altera main nem abre PR.
+Para abrir o botão manual no GitHub Actions, registrar depois uma versão mínima de `verify-readiness.yml` na branch padrão, seguindo o padrão de stubs do projeto. A chamada reutilizável de base-provision funciona na revisão integrada de develop sem esse botão. Esta tarefa não altera main nem abre PR.
 
 Toda recriação de Gateway exige conferir o endpoint e atualizar a URL do webhook Mercado Pago no ambiente correspondente, com stage e `/webhooks/mercado-pago`, antes de qualquer cobrança. Este gate não gera pagamentos. Qualquer nova cobrança exige aprovação explícita do usuário.
 

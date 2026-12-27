@@ -96,7 +96,8 @@ resource "aws_iam_role" "workload_deploy" {
         StringLike = {
           "token.actions.githubusercontent.com:job_workflow_ref" = [
             "${local.workload_github_owner}/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-deploy.yml@*",
-            "${local.workload_github_owner}/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-destroy.yml@*"
+            "${local.workload_github_owner}/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-destroy.yml@*",
+            "${local.workload_github_owner}/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-operation-lease.yml@*"
           ]
         }
       }

@@ -124,7 +124,8 @@ run "workload_repositories_and_roles" {
       && jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:ref"] == (startswith(key, "hom-") ? "refs/heads/develop" : "refs/heads/main")
       && toset(jsondecode(role.assume_role_policy).Statement[0].Condition.StringLike["token.actions.githubusercontent.com:job_workflow_ref"]) == toset([
         "pknfelps/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-deploy.yml@*",
-        "pknfelps/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-destroy.yml@*"
+        "pknfelps/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-service-destroy.yml@*",
+        "pknfelps/GerenciamentoMecanicaInfraestrutura/.github/workflows/reusable-operation-lease.yml@*"
       ])
       && alltrue([
         for subject in jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] :

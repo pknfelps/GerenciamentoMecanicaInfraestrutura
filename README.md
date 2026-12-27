@@ -223,3 +223,7 @@ A [coleta atual de cobertura](docs/evidencias/req-06-08.md) registra as revisõe
 ## Prontidão por etapa
 
 A REQ-09-12 prepara gates de base, dados, aplicações e entrada pública, com revisões/hashes/digests explícitos, recibos dos Jobs por proprietário e um leitor de metadados separado. [Roteiro, contrato, integração e limites](operations/readiness.md). O aceite OIDC/IAM e o teste integrado ficam para a próxima subida autorizada de Hom; a coordenação integral pertence à REQ-08-10.
+
+## Coordenação do ciclo de ambiente
+
+A REQ-08-10 prepara o [coordenador dos workflows proprietários](operations/environment-cycle.md): seleção de sete revisões, trava global, paralelismo por dependências, gates, checkpoints e retomada. O padrão plan não opera o ambiente. Configuração do App/bootstrap e aceite integrado ficam para a próxima rodada autorizada de Hom.

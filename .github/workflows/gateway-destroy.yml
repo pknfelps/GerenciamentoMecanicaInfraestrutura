@@ -1,9 +1,22 @@
 name: gateway-destroy
-run-name: gateway-destroy / ${{ inputs.environment }} / ${{ github.ref_name }}
+run-name: ${{ inputs.operation_id && format('cycle:{0}:{1}', inputs.operation_id, inputs.operation_step) || github.workflow }}
 
 on:
   workflow_dispatch:
     inputs:
+      expected_revision:
+        type: string
+        default: ''
+        description: Frozen repository SHA supplied by the coordinating operation
+      operation_id:
+        type: string
+        default: ''
+      operation_step:
+        type: string
+        default: ''
+      environment_lock:
+        type: string
+        default: ''
       environment:
         description: 'Destino: develop/hom ou main/prd'
         required: true
@@ -44,7 +57,19 @@ env:
   CHECKPOINT_DISABLE: '1'
 
 jobs:
+  lease:
+    uses: ./.github/workflows/reusable-operation-lease.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+      component: gateway
+      operation: destroy
+      environment_lock: ${{ inputs.environment_lock || '' }}
+      expected_revision: ${{ inputs.expected_revision || '' }}
   plan:
+    needs: [lease]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: ${{ inputs.environment }}
@@ -53,6 +78,12 @@ jobs:
       id-token: write
     outputs:
       artifact_id: ${{ steps.artifact.outputs.artifact-id }}
+    env:
+      ENVIRONMENT_LOCK: ${{ needs.lease.outputs.receipt }}
+      LEASE_COMPONENT: gateway
+      LEASE_OPERATION: destroy
+      LEASE_ENVIRONMENT: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+      EXPECTED_REVISION: ${{ inputs.expected_revision || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -82,6 +113,8 @@ jobs:
           role-to-assume: ${{ vars.AWS_GATEWAY_ROLE_ARN }}
           allowed-account-ids: '121754142617'
           role-session-name: gateway-plan-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify the frozen operation lease before owner mutations
+        run: python3 -B "$GITHUB_WORKSPACE/operations/cycle_lease.py" verify --environment "$LEASE_ENVIRONMENT" --component "$LEASE_COMPONENT" --operation "$LEASE_OPERATION" --expected "$EXPECTED_REVISION" --receipt "$ENVIRONMENT_LOCK"
       - name: Download and verify published contracts
         run: |
           if [ "$GATEWAY_PHASE4" = true ]; then
@@ -147,7 +180,7 @@ jobs:
         working-directory: ${{ github.workspace }}
 
   apply:
-    needs: [plan, approval]
+    needs: [lease, plan, approval]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: ${{ inputs.environment }}
@@ -155,6 +188,12 @@ jobs:
       contents: read
       actions: read
       id-token: write
+    env:
+      ENVIRONMENT_LOCK: ${{ needs.lease.outputs.receipt }}
+      LEASE_COMPONENT: gateway
+      LEASE_OPERATION: destroy
+      LEASE_ENVIRONMENT: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+      EXPECTED_REVISION: ${{ inputs.expected_revision || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -170,6 +209,8 @@ jobs:
           role-to-assume: ${{ vars.AWS_GATEWAY_ROLE_ARN }}
           allowed-account-ids: '121754142617'
           role-session-name: gateway-apply-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify the frozen operation lease before owner mutations
+        run: python3 -B "$GITHUB_WORKSPACE/operations/cycle_lease.py" verify --environment "$LEASE_ENVIRONMENT" --component "$LEASE_COMPONENT" --operation "$LEASE_OPERATION" --expected "$EXPECTED_REVISION" --receipt "$ENVIRONMENT_LOCK"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           artifact-ids: ${{ needs.plan.outputs.artifact_id }}
@@ -194,3 +235,20 @@ jobs:
       stage: gateway-removed
       infrastructure_revision: ${{ github.sha }}
       check_id: gateway-after-apply
+
+  release:
+    needs:
+    - lease
+    - confirm
+    if: ${{ always() && needs.lease.outputs.owned_receipt != '' && (needs.confirm.result == 'success') }}
+    uses: ./.github/workflows/reusable-operation-lease.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+      component: gateway
+      operation: destroy
+      command: release
+      environment_lock: ${{ needs.lease.outputs.owned_receipt }}
+      expected_revision: ${{ inputs.expected_revision || '' }}

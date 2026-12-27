@@ -1,0 +1,68 @@
+name: Owner operation lease
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      component:
+        type: string
+        required: true
+      operation:
+        type: string
+        required: true
+      command:
+        type: string
+        default: acquire
+      expected_revision:
+        type: string
+        default: ''
+      environment_lock:
+        type: string
+        default: ''
+    outputs:
+      receipt:
+        value: ${{ jobs.lease.outputs.receipt }}
+      owned_receipt:
+        value: ${{ jobs.lease.outputs.owned_receipt }}
+permissions: {}
+jobs:
+  lease:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      receipt: ${{ steps.lease.outputs.receipt }}
+      owned_receipt: ${{ steps.lease.outputs.owned_receipt }}
+    env:
+      TARGET_ENVIRONMENT: ${{ inputs.environment }}
+      LEASE_COMPONENT: ${{ inputs.component }}
+      LEASE_OPERATION: ${{ inputs.operation }}
+      LEASE_COMMAND: ${{ inputs.command }}
+      EXPECTED_REVISION: ${{ inputs.expected_revision }}
+      INHERITED_LEASE: ${{ inputs.environment_lock }}
+      AWS_PAGER: ''
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Validate owner and frozen revision before authentication
+        shell: bash
+        run: python3 -B operations/cycle_lease.py select --environment "$TARGET_ENVIRONMENT" --component "$LEASE_COMPONENT" --operation "$LEASE_OPERATION" --expected "$EXPECTED_REVISION"
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-${{ inputs.component }}-github
+          allowed-account-ids: '121754142617'
+          role-session-name: owner-lease-${{ github.run_id }}-${{ github.run_attempt }}
+      - id: lease
+        name: Acquire, verify or release the owned lease
+        shell: bash
+        run: |
+          python3 -B operations/cycle_lease.py "$LEASE_COMMAND" --environment "$TARGET_ENVIRONMENT" --component "$LEASE_COMPONENT" \
+            --operation "$LEASE_OPERATION" --expected "$EXPECTED_REVISION" --receipt "$INHERITED_LEASE"

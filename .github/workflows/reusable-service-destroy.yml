@@ -2,6 +2,13 @@ name: Destroy service resources
 on:
   workflow_call:
     inputs:
+      environment_lock:
+        type: string
+        default: ''
+      expected_revision:
+        type: string
+        default: ''
+        description: Frozen repository SHA supplied by the coordinating operation
       environment:
         required: true
         type: string
@@ -71,6 +78,12 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      ENVIRONMENT_LOCK: ${{ inputs.environment_lock }}
+      LEASE_COMPONENT: ${{ inputs.component }}
+      LEASE_OPERATION: destroy
+      LEASE_ENVIRONMENT: ${{ inputs.environment }}
+      EXPECTED_REVISION: ${{ inputs.expected_revision || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -91,6 +104,8 @@ jobs:
           role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-${{ inputs.component }}-github
           allowed-account-ids: '121754142617'
           role-session-name: workload-destroy-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify the frozen operation lease before owner mutations
+        run: python3 -B "$GITHUB_WORKSPACE/.removal-tools/operations/cycle_lease.py" verify --environment "$LEASE_ENVIRONMENT" --component "$LEASE_COMPONENT" --operation "$LEASE_OPERATION" --expected "$EXPECTED_REVISION" --receipt "$ENVIRONMENT_LOCK"
       - name: Configure the owner's cluster access
         id: cluster
         run: python3 -B .removal-tools/operations/service_destroy.py connect --component "$COMPONENT" --phase "$PHASE" --environment "$TARGET_ENVIRONMENT"
@@ -124,6 +139,12 @@ jobs:
       id-token: write
     outputs:
       artifact_id: ${{ steps.saved.outputs.artifact-id }}
+    env:
+      ENVIRONMENT_LOCK: ${{ inputs.environment_lock }}
+      LEASE_COMPONENT: ${{ inputs.component }}
+      LEASE_OPERATION: destroy
+      LEASE_ENVIRONMENT: ${{ inputs.environment }}
+      EXPECTED_REVISION: ${{ inputs.expected_revision || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -145,6 +166,8 @@ jobs:
           role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-${{ inputs.component }}-github
           allowed-account-ids: '121754142617'
           role-session-name: data-plan-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify the frozen operation lease before owner mutations
+        run: python3 -B "$GITHUB_WORKSPACE/.removal-tools/operations/cycle_lease.py" verify --environment "$LEASE_ENVIRONMENT" --component "$LEASE_COMPONENT" --operation "$LEASE_OPERATION" --expected "$EXPECTED_REVISION" --receipt "$ENVIRONMENT_LOCK"
       - name: Save and verify the owner's destruction plan
         run: |
           set -euo pipefail
@@ -192,6 +215,12 @@ jobs:
       contents: read
       actions: read
       id-token: write
+    env:
+      ENVIRONMENT_LOCK: ${{ inputs.environment_lock }}
+      LEASE_COMPONENT: ${{ inputs.component }}
+      LEASE_OPERATION: destroy
+      LEASE_ENVIRONMENT: ${{ inputs.environment }}
+      EXPECTED_REVISION: ${{ inputs.expected_revision || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -213,6 +242,8 @@ jobs:
           role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-${{ inputs.component }}-github
           allowed-account-ids: '121754142617'
           role-session-name: data-apply-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify the frozen operation lease before owner mutations
+        run: python3 -B "$GITHUB_WORKSPACE/.removal-tools/operations/cycle_lease.py" verify --environment "$LEASE_ENVIRONMENT" --component "$LEASE_COMPONENT" --operation "$LEASE_OPERATION" --expected "$EXPECTED_REVISION" --receipt "$ENVIRONMENT_LOCK"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           artifact-ids: ${{ needs.plan.outputs.artifact_id }}
