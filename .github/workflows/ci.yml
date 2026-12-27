@@ -41,7 +41,7 @@ jobs:
           kubectl kustomize kubernetes/saga-recovery
           kubectl kustomize kubernetes/observability/hom
           kubectl kustomize kubernetes/observability/prd
-      - name: Verify the Saga recovery workflow locally
+      - name: Verify operational tools and Collector locally
         run: python3 -B -m unittest discover -s operations -v
       - name: Validate New Relic configuration and render dashboards offline
         env:
@@ -52,6 +52,8 @@ jobs:
           terraform -chdir=observability/newrelic fmt -check -recursive
           terraform -chdir=observability/newrelic init -backend=false -lockfile=readonly
           terraform -chdir=observability/newrelic validate -no-color
+          terraform -chdir=observability/newrelic test -no-color
+          python3 -B operations/dashboard_contract.py
           render_directory="$(mktemp -d "$RUNNER_TEMP/newrelic-render.XXXXXX")"
           for dashboard in operations orders integrations; do
             printf 'jsondecode(templatefile("%s/observability/newrelic/dashboards/%s.json.tftpl", {account_id=8626152}))\n' \

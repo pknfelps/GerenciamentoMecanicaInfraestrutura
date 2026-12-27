@@ -6,9 +6,9 @@ Unidade Terraform persistente para três dashboards e cinco alertas, independent
 
 | Dashboard | Conteúdo |
 |---|---|
-| [Operação da API e Kubernetes](dashboards/operations.json.tftpl) | Requisições/latência/5xx, processos, pods/containers, réplicas, CPU/memória e uptime |
-| [Ordens de serviço](dashboards/orders.json.tftpl) | Volume diário, durações por etapa, serviço completo e falhas de processamento/medição |
-| [Integrações e autenticação](dashboards/integrations.json.tftpl) | Código/JWT, login interno, notificações e acessos PostgreSQL/SSM/Secrets; Gateway/Lambda/RDS via CloudWatch |
+| [Operação da API e Kubernetes](dashboards/operations.json.tftpl) | HTTP dos cinco serviços, latência/5xx, processo e réplicas selecionados; recursos Kubernetes do ambiente |
+| [Ordens de serviço](dashboards/orders.json.tftpl) | Criações, transições e marcos distribuídos; espera e decisão por versão de orçamento; investigação por UUID |
+| [Integrações e autenticação](dashboards/integrations.json.tftpl) | Página existente de autenticação/CloudWatch e nova aba Mensageria: filas, DLQs, falhas, retentativas, compensações, Mercado Pago e e-mail |
 
 Cada dashboard possui seleção única hom/prd. O filtro é de visualização, não autorização. PUBLIC_READ_ONLY restringe edição; prevent_destroy protege os dashboards no Terraform.
 
@@ -70,3 +70,7 @@ Escala intencional para zero também pode disparar; manutenção planejada exige
 Kubeletstats acompanha somente o nó onde o Collector executa. Logs Gateway podem ter lacunas/duplicações e retomam cinco minutos por inicialização, sem checkpoint persistente. Tracing W3C e X-Ray são caminhos separados. Contadores podem retornar zero sem coleta; ausência de alerta não comprova saúde.
 
 Os dashboards e alertas usam sinais existentes; não criam tráfego, carga ou ações de recuperação. [Fontes e semântica](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/rfcs/003-DADOS-E-OBSERVABILIDADE.md).
+
+## Ampliação dos painéis — REQ-10-09
+
+O [guia de filtros, contratos e aceite](DASHBOARDS.md) descreve os indicadores distribuídos e as limitações das consultas. A configuração preserva as três entidades Terraform e o fluxo persistente existente. Validações locais aprovadas: 98 testes operacionais, um teste Terraform mockado, validate/fmt e actionlint. A publicação e as provas de dados/amostras nos painéis permanecem para o próximo Hom.
