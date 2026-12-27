@@ -1,0 +1,21 @@
+name: swagger-docs
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publicar no GitHub Pages (selecione develop)'
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  selecionar-develop:
+    name: Selecionar develop para publicar o Swagger
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Indicar a branch da documentação
+        run: |
+          echo '::error::Em Use workflow from, selecione a branch develop para validar ou publicar o Swagger.'
+          exit 1
