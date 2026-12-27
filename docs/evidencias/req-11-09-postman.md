@@ -60,3 +60,23 @@ Após corrigir a URL de webhook de Hom, foi executado o roteiro de aprovação e
 As seis requisições finais passaram com 11 asserções. A consulta confirmou a cobrança `PAID` e o pagamento `APPROVED` vinculados à mesma OS, cobrança e versão. A entrega foi registrada com estado `Delivered`, reserva `COMPLETED` e saldo disponível reduzido de 4 para 2, com saldo reservado preservado em 2. As 61 requisições distintas foram exercitadas no Postman CLI nativo pelo Gateway atual.
 
 Na OS de uma tentativa anterior, o provedor confirmou o pagamento, mas a entrega da notificação recebeu HTTP 502 pela URL desatualizada. Duas simulações posteriores receberam HTTP 401; a cobrança anterior segue sem conciliação local e deve ser tratada operacionalmente. O resultado bem-sucedido corresponde à OS adicional. O vínculo ao contrato definitivo da release permanece pendente na REQ-11-08.
+
+
+## Vínculo ao candidato da entrega — 27/12/2026
+
+Atualização local em Infraestrutura, branch `feature/req-11-09-vincular-contrato-entrega`. O lock ativo agora usa diretamente `contracts/release-candidate/openapi.json`, candidato `fase4-2026-12-27-rc1`, SHA-256 `be7485f70b19c6f82fe53223e6e23b970efccbb469a16b550e70caca6c2c0bd3`, introduzido em `7cc6961cda049f901e2be4d00905548561ceeed8` e integrado em `develop`. Versão, estado, mapa, manifesto, seis revisões/fontes e hashes são conferidos pelo validador antes de executar os scripts.
+
+O arquivo `postman/contract-lock.hom-2026-12-22.json` preserva os bytes do lock anterior, e o snapshot histórico continua inalterado. O campo `hom_execution` identifica o aceite integrado anterior e sua revisão de evidência, com `candidate_deployment_validated: false`. Essa atualização não declara novos testes em Hom nem a implantação dos commits atuais.
+
+Validações locais da vinculação:
+
+- 15 testes de contrato/proveniência aprovados, incluindo rejeição de adulteração do OpenAPI, manifesto, fonte, mapa, lock/snapshot históricos, mudança de versão/revisão e atribuição indevida de aceite ao candidato.
+- Coleção e environment aprovados no schema oficial v3: 61 requisições, 16 corpos e perfis compatíveis com as 43 operações do candidato.
+- Suíte Newman completa: 61/61 requisições distintas, 129 asserções e nove falhas injetadas rejeitadas como esperado, somente mock em loopback. Dependências Python de `requirements.txt` e npm de `package-lock.json`.
+- Lint nativo Postman CLI 1.102.0: 61 arquivos, zero erros e zero avisos.
+- `operations/openapi_release.py verify` aprovado; contrato externo e suas fontes permanecem inalterados. Hash do snapshot e bytes do lock histórico conferidos contra os blobs anteriores no Git.
+
+Os três critérios mantêm o aceite integrado já documentado, com a compatibilidade local e o vínculo ao candidato agora atualizados. A revisão/integração deste commit e a publicação da versão final da entrega são etapas distintas. Não houve push, PR, consulta de CI, deploy ou nova cobrança. Próxima tarefa executável: preparar o Swagger UI da **REQ-11-10**, para consulta com Try it out desabilitado; a preparação documental não exige AWS provisionada.
+
+
+Resumo estruturado desta rodada: [req-11-09-vinculo-contrato.json](req-11-09-vinculo-contrato.json); logs locais em `artifacts/req-11-09-candidate/`. A instalação/auditoria das dependências existentes identificou **20 alertas npm (7 moderados, 12 altos e 1 crítico)** na árvore do runner Newman, declarado em `devDependencies`. O lockfile não foi alterado; os alertas não foram corrigidos nesta tarefa e a aprovação funcional dos testes não equivale à resolução deles. O relatório detalhado local é `npm-audit.json`; a atualização do runner requer manutenção específica. O aviso de depreciação `DEP0176` permanece.

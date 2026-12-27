@@ -14,3 +14,6 @@ postman/contracts/hom-validation.openapi.json -text whitespace=cr-at-eol
 contracts/release-candidate/**/*.json -text whitespace=cr-at-eol
 contracts/release-candidate/*.json -text whitespace=cr-at-eol
 *.sha256 text eol=lf
+
+# Preserve the exact lock used by the accepted Hom round.
+postman/contract-lock.hom-2026-12-22.json -text whitespace=cr-at-eol
