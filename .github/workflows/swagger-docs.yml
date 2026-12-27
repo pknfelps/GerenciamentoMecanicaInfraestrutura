@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'Publicar no GitHub Pages (somente main)'
+        description: 'Publicar no GitHub Pages (main ou develop)'
         type: boolean
         default: false
 permissions:
@@ -34,7 +34,11 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         env:
           SOURCE_REF: ${{ github.ref }}
-        run: test "$SOURCE_REF" = refs/heads/main || { echo 'Publicação permitida somente em main.'; exit 1; }
+        run: |
+          case "$SOURCE_REF" in
+            refs/heads/main|refs/heads/develop) ;;
+            *) echo 'Publicação permitida em main ou develop.'; exit 1 ;;
+          esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -69,7 +73,7 @@ jobs:
         with:
           path: artifacts/swagger-site
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
