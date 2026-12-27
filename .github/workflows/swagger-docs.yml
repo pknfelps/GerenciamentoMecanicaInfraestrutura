@@ -1,0 +1,90 @@
+name: swagger-docs
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - 'docs-site/**'
+      - 'contracts/**'
+      - 'config/public-routes.json'
+      - 'operations/openapi_release.py'
+      - 'operations/openapi_contract.py'
+      - 'operations/requirements-openapi-release.txt'
+      - 'postman/contract-lock.json'
+      - '.github/workflows/swagger-docs.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publicar no GitHub Pages (somente main)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: swagger-docs-${{ github.event_name == 'workflow_dispatch' && inputs.publish && 'publication' || github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Check publication branch
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          SOURCE_REF: ${{ github.ref }}
+        run: test "$SOURCE_REF" = refs/heads/main || { echo 'Publicação permitida somente em main.'; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - name: Verify the pinned external contract
+        run: |
+          python3 -m venv "$RUNNER_TEMP/openapi-docs"
+          "$RUNNER_TEMP/openapi-docs/bin/python" -m pip install -r operations/requirements-openapi-release.txt
+          "$RUNNER_TEMP/openapi-docs/bin/python" -B operations/openapi_release.py verify
+      - name: Build and test the static reference
+        run: |
+          npm --prefix docs-site ci --ignore-scripts
+          npm --prefix docs-site test
+          node docs-site/build.cjs --output artifacts/swagger-site
+      - name: Preserve the reviewable static site
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: swagger-site-${{ github.sha }}
+          path: artifacts/swagger-site
+          include-hidden-files: true
+          retention-days: 14
+      - name: Configure Pages
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: Upload Pages artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: artifacts/swagger-site
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the verified site
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - name: Record the documentation link
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          printf 'Swagger UI publicado para consulta: %s\n' "$PAGE_URL" >> "$GITHUB_STEP_SUMMARY"

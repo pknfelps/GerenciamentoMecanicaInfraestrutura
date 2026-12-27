@@ -202,6 +202,7 @@ Os destroys de hom/prd preservam bootstrap, buckets/artefatos, ECR, IAM, Secrets
 - [Dashboards e alertas](observability/newrelic/README.md)
 - [Arquitetura e contratos](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/README.md)
 - [Postman central da Fase 4 e contrato avaliado](postman/README.md)
+- [Swagger UI estático — preparo e publicação](docs-site/README.md) · [URL prevista, pendente de publicação](https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/)
 - [OpenAPI da autenticação](https://github.com/pknfelps/GerenciamentoMecanicaServerless/blob/develop/contracts/openapi.json)
 
 O endpoint do ambiente é publicado em /mecanica/<ambiente>/gateway/v2/endpoint e no resumo do workflow Gateway. A interface SMTP4dev permanece privada, com acesso por port-forward autenticado em loopback; a caixa é efêmera e não envia mensagens externas.
