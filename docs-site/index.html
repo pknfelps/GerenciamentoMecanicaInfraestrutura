@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Mecânica · Referência da API</title>
+  <link rel="stylesheet" href="./assets/swagger-ui.css">
+  <link rel="stylesheet" href="./site.css">
+  <script defer src="./assets/swagger-ui-bundle.js"></script>
+  <script defer src="./site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#swagger-ui">Ir para as operações</a>
+  <header>
+    <p class="eyebrow">MECÂNICA / DOCUMENTAÇÃO</p>
+    <h1>Referência da API</h1>
+    <p>Contratos de autenticação, atendimento, catálogo, estoque, ordens e pagamento.</p>
+    <div class="version-line"><span id="version">Carregando versão…</span><span class="badge">Candidato · consulta</span><span id="operations"></span></div>
+    <p class="notice">Esta versão é candidata à entrega. Sua publicação não comprova implantação ou aceite em Hom.</p>
+    <nav aria-label="Artefatos da entrega">
+      <a href="./openapi.json" download>OpenAPI JSON ↓</a>
+      <a href="./manifest.json">Revisões de origem</a>
+      <a href="./openapi.json.sha256">SHA-256</a>
+      <a id="postman-link" href="https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/tree/develop/postman">Executar pelo Postman ↗</a>
+      <a id="releases-link" href="https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/releases">Versões publicadas ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="guide" aria-label="Como consultar">
+      <p><strong>Somente consulta.</strong> “Try it out” e execução de requisições estão desabilitados. Use a coleção Postman e configure a sessão local para testar o sistema.</p>
+      <p>Operações protegidas exigem Bearer JWT e os perfis indicados no contrato. Authentication e autenticação Customer são públicas; o webhook Mercado Pago usa assinatura própria.</p>
+      <details><summary>Seis componentes · revisões verificáveis</summary><ul id="sources"></ul></details>
+    </section>
+    <p id="status" role="status">Carregando o contrato local…</p>
+    <div id="swagger-ui"></div>
+  </main>
+  <footer>Referência estática, disponível sem o ambiente AWS. Swagger UI · <a href="./assets/LICENSE">Licença</a> · <a href="./assets/NOTICE">Avisos</a></footer>
+  <noscript>Ative JavaScript para navegar no Swagger UI ou baixe o OpenAPI JSON acima.</noscript>
+</body>
+</html>

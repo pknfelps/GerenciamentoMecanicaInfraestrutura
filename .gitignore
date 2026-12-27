@@ -70,3 +70,6 @@ bootstrap/backend.hcl
 # Postman: local sessions and runner dependencies.
 postman/environments/*.local.environment.yaml
 postman/node_modules/
+
+# Swagger UI build/test dependencies.
+docs-site/node_modules/

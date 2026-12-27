@@ -1,0 +1,24 @@
+{
+  "status": "prepared-local-not-published",
+  "candidate": "fase4-2026-12-27-rc1",
+  "operations": 43,
+  "siteTests": {
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0
+  },
+  "testTarget": "real Swagger bundle in jsdom and loopback HTTP",
+  "browserOpened": false,
+  "awsRequired": false,
+  "formalOpenApiValidation": "passed",
+  "actionlint": "passed",
+  "npmAuditDocsSite": {
+    "total": 0
+  },
+  "pending": [
+    "main integration",
+    "GitHub Pages configuration/publication",
+    "public URL acceptance",
+    "link in actual release notes"
+  ]
+}
