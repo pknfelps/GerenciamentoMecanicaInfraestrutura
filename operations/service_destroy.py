@@ -43,7 +43,7 @@ def remove_workload(component, root, commands):
                    "--cascade=foreground", "--wait=true", "--timeout=300s"])
     commands.text(["kubectl", "-n", component, "delete", "job/postgresql-init", "--ignore-not-found=true",
                    "--cascade=foreground", "--wait=true", "--timeout=60s"])
-    commands.text(["kubectl", "-n", component, "delete", "secret/postgresql-init", "configmap/postgresql-init", "--ignore-not-found=true"])
+    commands.text(["kubectl", "-n", component, "delete", "secret/postgresql-init", "configmap/postgresql-init", "configmap/schema-readiness", "--ignore-not-found=true"])
     remaining = rows(json.loads(commands.text(["kubectl", "-n", component, "get",
         "deployments,statefulsets,daemonsets,replicasets,pods,services,serviceaccounts,hpa,jobs,cronjobs", "-o", "json"])), "items")
     blockers = [f"{obj['kind']}/{obj['metadata']['name']}" for obj in remaining

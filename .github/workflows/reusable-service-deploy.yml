@@ -472,8 +472,20 @@ jobs:
       - name: Configure Kubernetes access
         run: aws eks update-kubeconfig --name "mecanica-$DEPLOY_ENVIRONMENT-eks" --kubeconfig "$KUBECONFIG"
 
+      - name: Check owner queues and payment tables before applying the workload
+        if: contains(fromJSON('["os","catalogo-estoque","pagamento"]'), inputs.openapi_component)
+        env:
+          READINESS_TOOLS_REVISION: ${{ job.workflow_sha }}
+        run: |
+          jq -n --arg environment "$DEPLOY_ENVIRONMENT" --arg component "$OPENAPI_COMPONENT" --arg revision "$REVISION" \
+            '{schemaVersion:1,environment:$environment,component:$component,revision:$revision}' > "$RUNNER_TEMP/data-expected.json"
+          python3 -B "$RUNNER_TEMP/deploy-infrastructure/operations/readiness.py" owner-data \
+            --expected "$RUNNER_TEMP/data-expected.json" --report "$RUNNER_TEMP/owner-data-readiness.json"
+
       - name: Initialize the service PostgreSQL schema
         if: inputs.initialize_postgresql
+        env:
+          READINESS_TOOLS_REVISION: ${{ job.workflow_sha }}
         run: python3 "$RUNNER_TEMP/deploy-infrastructure/operations/service_database.py"
 
       - name: Render and apply the digest-pinned overlay
@@ -519,6 +531,16 @@ jobs:
           name: deploy-${{ inputs.namespace }}-${{ inputs.environment }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/service-deploy.json
           if-no-files-found: error
+
+      - name: Preserve owner data readiness evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: readiness-owner-${{ inputs.namespace }}-${{ inputs.environment }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/owner-data-readiness.json
+            ${{ runner.temp }}/schema-readiness.json
+          if-no-files-found: ignore
 
       - name: Release the standalone environment lock
         if: ${{ success() && steps.environment_lock.outputs.owned_receipt != '' }}

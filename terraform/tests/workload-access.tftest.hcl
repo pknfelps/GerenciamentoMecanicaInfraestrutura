@@ -432,3 +432,18 @@ run "removal_inspection_is_namespaced_and_read_only" {
     error_message = "A identidade de conferencia so pode visualizar os namespaces previstos, sem editar workloads ou ler Secrets."
   }
 }
+
+run "readiness_is_namespaced_view_without_runtime_credentials" {
+  command = plan
+  assert {
+    condition = (
+      aws_eks_access_policy_association.readiness_check.policy_arn == "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy" &&
+      aws_eks_access_policy_association.readiness_check.access_scope[0].type == "namespace" &&
+      toset(aws_eks_access_policy_association.readiness_check.access_scope[0].namespaces) == toset([
+        "atendimento", "os", "catalogo-estoque", "pagamento", "compositor", "observability", "database-init", "default", "smtp4dev"
+      ]) &&
+      aws_eks_access_entry.readiness_check.principal_arn == "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/mecanica/pipelines/${local.name_prefix}-readiness-check-github"
+    )
+    error_message = "A identidade de prontidao so pode ler os namespaces previstos, sem editar workloads, ler Secrets ou conceder acesso de cluster."
+  }
+}

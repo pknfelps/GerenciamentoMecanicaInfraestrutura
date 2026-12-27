@@ -219,3 +219,7 @@ A REQ-10-07 limita à role de e-mail e à pipeline de Hom os acessos necessário
 A [auditoria documental dos artefatos](docs/evidencias/req-11-11.md) preenche a checklist do candidato, identifica as correções de links e separa a evidência histórica dos aceites pendentes da entrega final.
 
 A [coleta atual de cobertura](docs/evidencias/req-06-08.md) registra as revisões testadas, métricas por assembly e checksums dos quatro pacotes locais preparados para as releases; a publicação permanece pendente de revisão e seleção da versão.
+
+## Prontidão por etapa
+
+A REQ-09-12 prepara gates de base, dados, aplicações e entrada pública, com revisões/hashes/digests explícitos, recibos dos Jobs por proprietário e um leitor de metadados separado. [Roteiro, contrato, integração e limites](operations/readiness.md). O aceite OIDC/IAM e o teste integrado ficam para a próxima subida autorizada de Hom; a coordenação integral pertence à REQ-08-10.

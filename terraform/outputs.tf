@@ -108,3 +108,12 @@ output "smtp_target_group_arn" {
   description = "Target group SMTP para conferencia operacional dos targets do EKS."
   value       = aws_lb_target_group.smtp.arn
 }
+
+output "readiness_expectations" {
+  description = "Configuracao aprovada da base; o workflow acrescenta seu SHA antes do gate."
+  value = {
+    schemaVersion = 1
+    environment   = var.environment
+    base          = { kubernetesVersion = var.kubernetes_version }
+  }
+}

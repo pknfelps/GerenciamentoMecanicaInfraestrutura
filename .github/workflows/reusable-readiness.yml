@@ -1,0 +1,112 @@
+name: Verify environment readiness
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: develop/hom or main/prd
+        type: choice
+        default: hom
+        options: [hom, prd]
+        required: true
+      stage:
+        description: Cumulative readiness stage
+        type: choice
+        required: true
+        options: [base, data, applications, public-entry]
+      expectations:
+        description: Versioned readiness expectations JSON (operations/readiness.md)
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      stage:
+        type: string
+        required: true
+      expectations:
+        type: string
+        required: true
+    outputs:
+      result:
+        value: ${{ jobs.check.outputs.result }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+    env:
+      TARGET_ENVIRONMENT: ${{ inputs.environment }}
+      READINESS_STAGE: ${{ inputs.stage }}
+      EXPECTATIONS: ${{ inputs.expectations }}
+      AWS_REGION: us-east-1
+      AWS_PAGER: ''
+      KUBECONFIG: /tmp/readiness-kubeconfig
+    steps:
+      - name: Validate selection before AWS authentication
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = pknfelps/GerenciamentoMecanicaInfraestrutura
+          case "$TARGET_ENVIRONMENT:$GITHUB_REF" in
+            hom:refs/heads/develop|prd:refs/heads/main) ;;
+            *) echo '::error::Use develop/hom or main/prd.'; exit 1 ;;
+          esac
+          case "$READINESS_STAGE" in base|data|applications|public-entry) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Validate and freeze expectations
+        run: |
+          python3 -B - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'operations')
+          from readiness import plan_for
+          plan = plan_for(json.loads(os.environ['EXPECTATIONS']), os.environ['READINESS_STAGE'])
+          if plan['environment'] != os.environ['TARGET_ENVIRONMENT']:
+              raise SystemExit('Readiness contract and Environment differ.')
+          Path(os.environ['RUNNER_TEMP'], 'readiness-expected.json').write_text(json.dumps(plan), encoding='utf-8')
+          PY
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::121754142617:role/mecanica/pipelines/mecanica-${{ inputs.environment }}-readiness-check-github
+          allowed-account-ids: '121754142617'
+          role-session-name: readiness-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
+        with:
+          version: v1.36.0
+      - name: Configure read-only cluster access
+        run: aws eks update-kubeconfig --region us-east-1 --name "mecanica-$TARGET_ENVIRONMENT-eks" --kubeconfig "$KUBECONFIG"
+      - name: Check the selected stage and all prerequisites
+        id: check
+        env:
+          READINESS_TOOLS_REVISION: ${{ job.workflow_sha }}
+        run: |
+          python3 -B operations/readiness.py "$READINESS_STAGE" --expected "$RUNNER_TEMP/readiness-expected.json" --report "$RUNNER_TEMP/readiness.json"
+          echo 'result=ready' >> "$GITHUB_OUTPUT"
+      - name: Preserve readiness evidence even on failure
+        if: ${{ always() && steps.check.outcome != '' && steps.check.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: readiness-${{ inputs.environment }}-${{ inputs.stage }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/readiness.json
+          if-no-files-found: error
+          retention-days: 90
