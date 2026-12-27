@@ -41,6 +41,12 @@ jobs:
           kubectl kustomize kubernetes/saga-recovery
           kubectl kustomize kubernetes/observability/hom
           kubectl kustomize kubernetes/observability/prd
+      - name: Validate the external OpenAPI candidate offline
+        run: |
+          python3 -m venv "$RUNNER_TEMP/openapi-validation"
+          "$RUNNER_TEMP/openapi-validation/bin/python" -m pip install -r operations/requirements-openapi-release.txt
+          "$RUNNER_TEMP/openapi-validation/bin/python" -B operations/openapi_release.py verify
+          echo "$RUNNER_TEMP/openapi-validation/bin" >> "$GITHUB_PATH"
       - name: Verify operational tools and Collector locally
         run: python3 -B -m unittest discover -s operations -v
       - name: Validate New Relic configuration and render dashboards offline

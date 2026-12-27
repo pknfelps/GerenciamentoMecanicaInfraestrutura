@@ -170,6 +170,8 @@ python3 operations/openapi_contract.py download-release \
 
 A evidência registra o SHA do contrato, o SHA do mapa e o SHA-256 dos bytes verificados.
 
+O [OpenAPI externo consolidado](contracts/README.md) preserva os seis contratos e suas revisões no candidato de entrega. `operations/openapi_release.py verify` confere o manifesto, os hashes, as 43 operações do mapa atual e a validade formal OpenAPI; a CI repete essa verificação. O pacote tem identificação própria de candidato e não declara um novo deploy ou release publicada. [Evidências da REQ-11-08](docs/evidencias/req-11-08.md).
+
 ## Observabilidade vigente
 
 Collector Contrib 0.161.0 em observability, uma réplica/Recreate, requests 100m/128Mi e limits 500m/256Mi, GOMEMLIMIT 192MiB. Executa sem root, filesystem somente leitura, token Kubernetes apenas no pod para RBAC de leitura. Recebe OTLP HTTP/4318 por Service interno para os quatro microsserviços e o Compositor, preserva a identidade emitida e aplica ambiente/cluster do overlay. O [guia do Collector](kubernetes/observability/README.md) documenta associação Kubernetes, testes locais e aceite externo pendente; o Service interno não constitui isolamento entre pods por NetworkPolicy. Probes/13133 verificam o processo, não a entrega ao destino externo.

@@ -9,3 +9,8 @@
 
 # Preserve the checksum of the archived OpenAPI bytes.
 postman/contracts/hom-validation.openapi.json -text whitespace=cr-at-eol
+
+# Immutable candidate inputs/output: keep byte hashes across Windows/Linux.
+contracts/release-candidate/**/*.json -text whitespace=cr-at-eol
+contracts/release-candidate/*.json -text whitespace=cr-at-eol
+*.sha256 text eol=lf

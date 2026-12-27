@@ -1,0 +1,4919 @@
+{
+  "components": {
+    "headers": {
+      "auth_NoStore": {
+        "schema": {
+          "enum": [
+            "no-store"
+          ],
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "auth_BearerChallenge": {
+        "description": "JWT ausente ou inválido para a operação.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/auth_NoStore"
+          },
+          "WWW-Authenticate": {
+            "schema": {
+              "enum": [
+                "Bearer"
+              ],
+              "type": "string"
+            }
+          }
+        }
+      },
+      "auth_InternalFailure": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/auth_InternalOperationError"
+            }
+          }
+        },
+        "description": "Falha técnica no processamento.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/auth_NoStore"
+          }
+        }
+      }
+    },
+    "schemas": {
+      "atendimento_CreateCustomerRequest": {
+        "properties": {
+          "document": {
+            "description": "Número do documento do cliente",
+            "pattern": "^(\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}|\\d{2}\\.\\d{3}\\.\\d{3}/\\d{4}-\\d{2}|\\d{11}|\\d{14})$",
+            "type": "string"
+          },
+          "email": {
+            "description": "Endereço de e-mail do cliente",
+            "pattern": "^[^\\s]+\\@[^\\s]+\\.[^\\s]+$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nome do cliente",
+            "pattern": "^[a-zA-ZÀ-ÿ\\s]{3,}$",
+            "type": "string"
+          },
+          "phone": {
+            "description": "Número do celular do cliente",
+            "pattern": "(?:\\D*\\d){11}",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "document",
+          "phone",
+          "email"
+        ],
+        "type": "object"
+      },
+      "atendimento_CreateVehicleRequest": {
+        "properties": {
+          "brand": {
+            "description": "Marca do veículo",
+            "pattern": "^[a-zA-Z]+$",
+            "type": "string"
+          },
+          "customerDocument": {
+            "description": "Número do documento do dono do veículo",
+            "pattern": "^(\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}|\\d{2}\\.\\d{3}\\.\\d{3}/\\d{4}-\\d{2}|\\d{11}|\\d{14})$",
+            "type": "string"
+          },
+          "licensePlate": {
+            "description": "Placa do veículo",
+            "pattern": "^[a-zA-Z0-9]{7}$",
+            "type": "string"
+          },
+          "model": {
+            "description": "Modelo do veículo",
+            "pattern": "^[a-zA-ZÀ-ÿ0-9\\s]+$",
+            "type": "string"
+          },
+          "year": {
+            "description": "Ano de fabricação do veículo",
+            "format": "int32",
+            "pattern": "^\\d{4}$"
+          }
+        },
+        "required": [
+          "customerDocument",
+          "brand",
+          "model",
+          "year",
+          "licensePlate"
+        ],
+        "type": "object"
+      },
+      "atendimento_CustomerResponse": {
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "document",
+          "phone",
+          "email",
+          "status"
+        ],
+        "type": "object"
+      },
+      "atendimento_ProblemDetails": {
+        "properties": {
+          "detail": {
+            "nullable": true,
+            "type": "string"
+          },
+          "instance": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "nullable": true,
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "title": {
+            "nullable": true,
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "atendimento_VehicleResponse": {
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "customerDocument": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "licensePlate": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          }
+        },
+        "required": [
+          "id",
+          "customerDocument",
+          "brand",
+          "model",
+          "year",
+          "licensePlate"
+        ],
+        "type": "object"
+      },
+      "auth_InternalCredentials": {
+        "properties": {
+          "name": {
+            "description": "Nome do usuário.",
+            "minLength": 3,
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "minLength": 1,
+            "type": "string",
+            "writeOnly": true
+          },
+          "role": {
+            "enum": [
+              "Admin",
+              "Mechanic"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "password",
+          "role"
+        ],
+        "type": "object"
+      },
+      "auth_InternalOperationError": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "status",
+          "detail",
+          "instance"
+        ],
+        "type": "object"
+      },
+      "auth_InternalProblemDetails": {
+        "properties": {
+          "errors": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status"
+        ],
+        "type": "object"
+      },
+      "auth_InternalUser": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "Admin",
+              "Mechanic"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "type": "object"
+      },
+      "auth_Problem": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "enum": [
+              "/customers/auth/request-code",
+              "/customers/auth/verify-code",
+              "/customers/auth"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "about:blank"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance"
+        ],
+        "type": "object"
+      },
+      "auth_UpdateOwnInternalUser": {
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 3,
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "minLength": 1,
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "type": "object"
+      },
+      "catalogo_estoque_CreateMaterialRequest": {
+        "properties": {
+          "amount": {
+            "description": "Quantidade do item",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "brand": {
+            "description": "Marca do item",
+            "pattern": "^[a-zA-ZÀ-ÿ\\s]{3,}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nome do item",
+            "pattern": "^[a-zA-ZÀ-ÿ\\s]{3,}$",
+            "type": "string"
+          },
+          "price": {
+            "description": "Preço do item",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          }
+        },
+        "required": [
+          "name",
+          "brand",
+          "price",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "catalogo_estoque_CreateServiceRequest": {
+        "properties": {
+          "amount": {
+            "description": "Quantidade de serviços",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "description": {
+            "description": "Descrição do serviço",
+            "pattern": "^[a-zA-ZÀ-ÿ\\s]{3,}$",
+            "type": "string"
+          },
+          "hours": {
+            "description": "Tempo para conclusão do serviço",
+            "format": "float",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+          },
+          "pricePerHour": {
+            "description": "Preço por hora do serviço",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          }
+        },
+        "required": [
+          "description",
+          "hours",
+          "pricePerHour",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "catalogo_estoque_MaterialResponse": {
+        "properties": {
+          "amount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          },
+          "reservedAmount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "brand",
+          "price",
+          "amount",
+          "reservedAmount"
+        ],
+        "type": "object"
+      },
+      "catalogo_estoque_ProblemDetails": {
+        "properties": {
+          "detail": {
+            "nullable": true,
+            "type": "string"
+          },
+          "instance": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "nullable": true,
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "title": {
+            "nullable": true,
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "catalogo_estoque_ServiceResponse": {
+        "properties": {
+          "amount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "description": {
+            "type": "string"
+          },
+          "hours": {
+            "format": "float",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "pricePerHour": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "hours",
+          "pricePerHour",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "catalogo_estoque_ValueUpdateRequestOfdecimal": {
+        "properties": {
+          "value": {
+            "description": "Quantidade a atualizar do item",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "catalogo_estoque_ValueUpdateRequestOfint": {
+        "properties": {
+          "value": {
+            "description": "Quantidade a atualizar do item",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "compositor_ChargeReadModel": {
+        "properties": {
+          "amount": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          },
+          "charge_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "quote_version": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "charge_id",
+          "quote_version",
+          "status",
+          "amount",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "compositor_ComposedPaymentDetails": {
+        "properties": {
+          "charge": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/compositor_ChargeReadModel"
+              }
+            ],
+            "type": "object"
+          },
+          "payment": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/compositor_PaymentReadModel"
+              }
+            ],
+            "type": "object"
+          },
+          "quote": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/compositor_QuoteReadModel"
+              }
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "quote",
+          "charge",
+          "payment"
+        ],
+        "type": "object"
+      },
+      "compositor_CompositionIssue": {
+        "properties": {
+          "code": {
+            "description": "DATA_MISSING indica dado ausente. NOT_GENERATED indica informação ainda não gerada. DEPENDENCY_UNAVAILABLE indica falha ou inconsistência na consulta de uma dependência.",
+            "enum": [
+              "DATA_MISSING",
+              "NOT_GENERATED",
+              "DEPENDENCY_UNAVAILABLE"
+            ],
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "code"
+        ],
+        "type": "object"
+      },
+      "compositor_CustomerReadModel": {
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "document"
+        ],
+        "type": "object"
+      },
+      "compositor_MaterialQuantity": {
+        "properties": {
+          "material_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          }
+        },
+        "required": [
+          "material_id",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "compositor_MaterialReference": {
+        "properties": {
+          "material_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "reference_unit_price": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          }
+        },
+        "required": [
+          "material_id",
+          "name",
+          "quantity",
+          "reference_unit_price"
+        ],
+        "type": "object"
+      },
+      "compositor_OrderDetails": {
+        "properties": {
+          "customer": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/compositor_CustomerReadModel"
+              }
+            ],
+            "type": "object"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/compositor_CompositionIssue"
+            },
+            "type": "array"
+          },
+          "order": {
+            "$ref": "#/components/schemas/compositor_OrderReadModel"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "payment_details": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/compositor_ComposedPaymentDetails"
+              }
+            ],
+            "type": "object"
+          },
+          "reservation": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/compositor_ReservationDetails"
+              }
+            ],
+            "type": "object"
+          },
+          "vehicle": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/compositor_VehicleReadModel"
+              }
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "order",
+          "customer",
+          "vehicle",
+          "reservation",
+          "payment_details",
+          "partial",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "compositor_OrderReadModel": {
+        "properties": {
+          "approved_quote_version": {
+            "format": "int32",
+            "nullable": true,
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customer_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "format": "int64",
+            "nullable": true,
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/compositor_MaterialQuantity"
+            },
+            "type": "array"
+          },
+          "order_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "repair_completed_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/compositor_ServiceQuantity"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "customer_id",
+          "vehicle_id",
+          "status",
+          "created_at",
+          "services",
+          "materials"
+        ],
+        "type": "object"
+      },
+      "compositor_OrderSummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "format": "int64",
+            "nullable": true,
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "license_plate": {
+            "nullable": true,
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "repair_completed_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "status",
+          "created_at",
+          "repair_completed_at",
+          "duration_seconds",
+          "license_plate"
+        ],
+        "type": "object"
+      },
+      "compositor_OrderSummaryPage": {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/compositor_CompositionIssue"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/compositor_OrderSummary"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "page_size": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "total_count": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total_count",
+          "partial",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "compositor_PaymentReadModel": {
+        "properties": {
+          "confirmed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "method": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "confirmed_at"
+        ],
+        "type": "object"
+      },
+      "compositor_ProblemDetails": {
+        "properties": {
+          "detail": {
+            "nullable": true,
+            "type": "string"
+          },
+          "instance": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "nullable": true,
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "title": {
+            "nullable": true,
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "compositor_QuoteDecisionReadModel": {
+        "properties": {
+          "comment": {
+            "nullable": true,
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recorded_at"
+        ],
+        "type": "object"
+      },
+      "compositor_QuoteItemReadModel": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "subtotal": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          },
+          "type": {
+            "type": "string"
+          },
+          "unit_price": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          }
+        },
+        "required": [
+          "type",
+          "description",
+          "quantity",
+          "unit_price",
+          "subtotal"
+        ],
+        "type": "object"
+      },
+      "compositor_QuoteReadModel": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "decision": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/compositor_QuoteDecisionReadModel"
+              }
+            ],
+            "type": "object"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/compositor_QuoteItemReadModel"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          },
+          "version": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          }
+        },
+        "required": [
+          "version",
+          "status",
+          "issued_at",
+          "currency",
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "compositor_ReservationDetails": {
+        "properties": {
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/compositor_MaterialReference"
+            },
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/compositor_ServiceReference"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "services",
+          "materials"
+        ],
+        "type": "object"
+      },
+      "compositor_ServiceQuantity": {
+        "properties": {
+          "quantity": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "compositor_ServiceReference": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "hours": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          },
+          "quantity": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "reference_price_per_hour": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "description",
+          "quantity",
+          "hours",
+          "reference_price_per_hour"
+        ],
+        "type": "object"
+      },
+      "compositor_VehicleReadModel": {
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "license_plate": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          }
+        },
+        "required": [
+          "id",
+          "license_plate",
+          "brand",
+          "model",
+          "year"
+        ],
+        "type": "object"
+      },
+      "os_CreateOrderRequest": {
+        "properties": {
+          "customerId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/os_OrderItemRequest"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/os_OrderItemRequest"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "vehicleId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerId",
+          "vehicleId"
+        ],
+        "type": "object"
+      },
+      "os_OrderItemRequest": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "value": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          }
+        },
+        "required": [
+          "id",
+          "value"
+        ],
+        "type": "object"
+      },
+      "pagamento_DecisionBody": {
+        "properties": {
+          "approved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approved"
+        ],
+        "type": "object"
+      },
+      "pagamento_RequestChangesBody": {
+        "properties": {
+          "comment": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Candidato de contrato. Não comprova deploy ou aceite em Hom. Configure o endpoint do Gateway antes de executar requisições. x-allowed-roles informa os perfis exigidos pelo mapa público. O webhook Mercado Pago dispensa JWT e valida sua assinatura própria.",
+    "title": "Mecânica — API externa",
+    "version": "fase4-2026-12-27-rc1"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/Authentication": {
+      "post": {
+        "description": "Login de Admin ou Mechanic por nome, perfil e senha. Envie o cabeçalho Accept com application/json para receber uma string JSON. O padrão é texto puro.",
+        "operationId": "auth_authenticateInternalUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth_InternalCredentials"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth_InternalCredentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "JWT HS256 válido por dez minutos.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalProblemDetails"
+                }
+              }
+            },
+            "description": "Corpo ou campos inválidos.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Usuário ou senha inválidos.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalProblemDetails"
+                }
+              }
+            },
+            "description": "Tipo ou codificação do corpo incompatível.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/auth_InternalFailure"
+          }
+        },
+        "security": [],
+        "summary": "Autenticar usuário interno",
+        "x-allowed-roles": [],
+        "x-source-commit": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+        "x-source-component": "auth"
+      }
+    },
+    "/Catalog": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "description",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/catalogo_estoque_ServiceResponse"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/catalogo_estoque_ServiceResponse"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/catalogo_estoque_ServiceResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Retorna a lista de serviços"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Catalog"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_CreateServiceRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_CreateServiceRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_CreateServiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Catalog"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      }
+    },
+    "/Catalog/{id}": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_CreateServiceRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_CreateServiceRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_CreateServiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Catalog"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      }
+    },
+    "/Catalog/{serviceId}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Catalog"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      }
+    },
+    "/Customers": {
+      "get": {
+        "description": "Endpoint para listar os clientes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/atendimento_CustomerResponse"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/atendimento_CustomerResponse"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/atendimento_CustomerResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Retorna a lista de clientes"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Customers"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+        "x-source-component": "atendimento"
+      },
+      "post": {
+        "description": "Endpoint para registrar um cliente",
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateCustomerRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateCustomerRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateCustomerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Corpo da requisição malformado"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflito cadastral"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          },
+          "503": {
+            "description": "Sincronização de acesso pendente"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Customers"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+        "x-source-component": "atendimento"
+      }
+    },
+    "/Customers/{id}": {
+      "delete": {
+        "description": "Endpoint para excluir um cliente",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          },
+          "503": {
+            "description": "Sincronização de acesso pendente"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Customers"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+        "x-source-component": "atendimento"
+      },
+      "patch": {
+        "description": "Endpoint para atualizar os dados de um cliente",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateCustomerRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateCustomerRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateCustomerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflito cadastral"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          },
+          "503": {
+            "description": "Sincronização de acesso pendente"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Customers"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+        "x-source-component": "atendimento"
+      }
+    },
+    "/Orders": {
+      "get": {
+        "operationId": "compositor_FindOrdersByPlate",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "vehicleLicensePlate",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_OrderSummaryPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "OrderEndpoints"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "compositor"
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_CreateOrderRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_CreateOrderRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_CreateOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      }
+    },
+    "/Orders/operational": {
+      "get": {
+        "operationId": "compositor_ListOperationalOrders",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_OrderSummaryPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "OrderEndpoints"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "compositor"
+      }
+    },
+    "/Orders/{id}/delivery": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      }
+    },
+    "/Orders/{id}/details": {
+      "get": {
+        "operationId": "compositor_GetOrderDetails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_OrderDetails"
+                }
+              }
+            },
+            "description": "OS encontrada. partial é true quando houve falha ou inconsistência em dados complementares. Blocos sem dados são nulos e issues detalha o motivo."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_ProblemDetails"
+                }
+              }
+            },
+            "description": "OS inexistente."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/compositor_ProblemDetails"
+                }
+              }
+            },
+            "description": "O serviço de OS não pôde responder à consulta principal."
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "OrderEndpoints"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "compositor"
+      }
+    },
+    "/Orders/{id}/diagnosis/complete": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      }
+    },
+    "/Orders/{id}/diagnosis/start": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      }
+    },
+    "/Orders/{id}/execution/complete": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      }
+    },
+    "/Orders/{id}/execution/start": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      }
+    },
+    "/Orders/{id}/materials": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      }
+    },
+    "/Orders/{id}/services": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/os_OrderItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      }
+    },
+    "/Orders/{id}/status": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Orders"
+        ],
+        "x-allowed-roles": [
+          "Mechanic",
+          "Customer"
+        ],
+        "x-source-commit": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+        "x-source-component": "os"
+      }
+    },
+    "/Orders/{order_id}/payment-details": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "PaymentDetailsEndpoints"
+        ],
+        "x-allowed-roles": [
+          "Customer"
+        ],
+        "x-source-commit": "b603ad0702626e8c7891b85c3bd7c77e28d5f762",
+        "x-source-component": "pagamento"
+      }
+    },
+    "/Orders/{order_id}/quotes/{quote_version}/decision": {
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_version",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pagamento_DecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "GerenciamentoMecanicaPagamento"
+        ],
+        "x-allowed-roles": [
+          "Customer"
+        ],
+        "x-source-commit": "b603ad0702626e8c7891b85c3bd7c77e28d5f762",
+        "x-source-component": "pagamento"
+      }
+    },
+    "/Orders/{order_id}/quotes/{quote_version}/request-changes": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_version",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true,
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/pagamento_RequestChangesBody"
+                  }
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "GerenciamentoMecanicaPagamento"
+        ],
+        "x-allowed-roles": [
+          "Customer"
+        ],
+        "x-source-commit": "b603ad0702626e8c7891b85c3bd7c77e28d5f762",
+        "x-source-component": "pagamento"
+      }
+    },
+    "/Stock": {
+      "get": {
+        "description": "Endpoint para listar os itens do estoque",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "brand",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/catalogo_estoque_MaterialResponse"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/catalogo_estoque_MaterialResponse"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/catalogo_estoque_MaterialResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Retorna a lista de itens no estoque"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Stock"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      },
+      "post": {
+        "description": "Endpoint para registrar o item no estoque",
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_CreateMaterialRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_CreateMaterialRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_CreateMaterialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Stock"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      }
+    },
+    "/Stock/amount/{id}": {
+      "patch": {
+        "description": "Endpoint para remover quantidade de um item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_ValueUpdateRequestOfint"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_ValueUpdateRequestOfint"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_ValueUpdateRequestOfint"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Stock"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      },
+      "post": {
+        "description": "Endpoint para adicionar quantidade a um item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_ValueUpdateRequestOfint"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_ValueUpdateRequestOfint"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_ValueUpdateRequestOfint"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Stock"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      }
+    },
+    "/Stock/price/{id}": {
+      "patch": {
+        "description": "Endpoint para atualizar o preço de um item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_ValueUpdateRequestOfdecimal"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_ValueUpdateRequestOfdecimal"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/catalogo_estoque_ValueUpdateRequestOfdecimal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Stock"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      }
+    },
+    "/Stock/{id}": {
+      "delete": {
+        "description": "Endpoint para excluir um item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogo_estoque_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Stock"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+        "x-source-component": "catalogo-estoque"
+      }
+    },
+    "/Users": {
+      "delete": {
+        "description": "Operação exclusiva de Admin.",
+        "operationId": "auth_deleteInternalUser",
+        "parameters": [
+          {
+            "description": "UUID do usuário a excluir diferente do UUID vazio.",
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Conta excluída.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalProblemDetails"
+                }
+              }
+            },
+            "description": "Identificação do usuário inválida.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/auth_BearerChallenge"
+          },
+          "403": {
+            "description": "Perfil sem permissão.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalOperationError"
+                }
+              }
+            },
+            "description": "Usuário não encontrado.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/auth_InternalFailure"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Excluir usuário interno",
+        "x-allowed-roles": [
+          "Admin"
+        ],
+        "x-source-commit": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+        "x-source-component": "auth"
+      },
+      "get": {
+        "description": "Admin pode consultar contas. Mechanic pode consultar somente a própria conta.",
+        "operationId": "auth_getInternalUser",
+        "parameters": [
+          {
+            "description": "Nome para filtrar a consulta.",
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Perfil para filtrar a consulta.",
+            "in": "query",
+            "name": "role",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalUser"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalUser"
+                }
+              }
+            },
+            "description": "Identificação, nome e perfil da conta.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalProblemDetails"
+                }
+              }
+            },
+            "description": "Filtros inválidos.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/auth_BearerChallenge"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalOperationError"
+                }
+              }
+            },
+            "description": "Perfil sem permissão ou consulta fora da própria conta. A resposta por perfil pode vir sem corpo.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalProblemDetails"
+                }
+              }
+            },
+            "description": "Usuário não encontrado.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/auth_InternalFailure"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Consultar usuário interno",
+        "x-allowed-roles": [
+          "Admin",
+          "Mechanic"
+        ],
+        "x-source-commit": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+        "x-source-component": "auth"
+      },
+      "patch": {
+        "description": "Admin e Mechanic podem alterar nome ou senha da conta identificada pelo JWT. Campos omitidos preservam os valores atuais.",
+        "operationId": "auth_updateOwnInternalUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth_UpdateOwnInternalUser"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth_UpdateOwnInternalUser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Conta atualizada.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalOperationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalProblemDetails"
+                }
+              }
+            },
+            "description": "Corpo, campos ou senha inválidos.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/auth_BearerChallenge"
+          },
+          "403": {
+            "description": "Perfil sem permissão.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalOperationError"
+                }
+              }
+            },
+            "description": "Conta não encontrada.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalOperationError"
+                }
+              }
+            },
+            "description": "Nome já utilizado por outro usuário com o mesmo perfil.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalProblemDetails"
+                }
+              }
+            },
+            "description": "Tipo ou codificação do corpo incompatível.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/auth_InternalFailure"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Atualizar a própria conta",
+        "x-allowed-roles": [
+          "Admin",
+          "Mechanic"
+        ],
+        "x-source-commit": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+        "x-source-component": "auth"
+      },
+      "post": {
+        "description": "Operação exclusiva de Admin.",
+        "operationId": "auth_registerInternalUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth_InternalCredentials"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth_InternalCredentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Usuário cadastrado.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalOperationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalProblemDetails"
+                }
+              }
+            },
+            "description": "Corpo, campos ou senha inválidos.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/auth_BearerChallenge"
+          },
+          "403": {
+            "description": "Perfil sem permissão.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalOperationError"
+                }
+              }
+            },
+            "description": "Já existe um usuário com esse nome e perfil.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_InternalProblemDetails"
+                }
+              }
+            },
+            "description": "Tipo ou codificação do corpo incompatível.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/auth_NoStore"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/auth_InternalFailure"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Cadastrar usuário interno",
+        "x-allowed-roles": [
+          "Admin"
+        ],
+        "x-source-commit": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+        "x-source-component": "auth"
+      }
+    },
+    "/Vehicles": {
+      "get": {
+        "description": "Endpoint para listar os veículos",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "licensePlate",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/atendimento_VehicleResponse"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/atendimento_VehicleResponse"
+                  },
+                  "type": "array"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/atendimento_VehicleResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Retorna a lista de veículos"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Vehicles"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+        "x-source-component": "atendimento"
+      },
+      "post": {
+        "description": "Endpoint para registrar um veículo",
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateVehicleRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateVehicleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateVehicleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Vehicles"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+        "x-source-component": "atendimento"
+      }
+    },
+    "/Vehicles/{id}": {
+      "delete": {
+        "description": "Endpoint para excluir um veículo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Vehicles"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+        "x-source-component": "atendimento"
+      },
+      "patch": {
+        "description": "Endpoint para atualizar os dados de um veículo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateVehicleRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateVehicleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/atendimento_CreateVehicleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Requisição malformada"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Token de autenticação inválido"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/atendimento_ProblemDetails"
+                }
+              }
+            },
+            "description": "Perfil sem permissão para esta operação"
+          },
+          "500": {
+            "description": "Erro interno do servidor"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "tags": [
+          "Vehicles"
+        ],
+        "x-allowed-roles": [
+          "Mechanic"
+        ],
+        "x-source-commit": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+        "x-source-component": "atendimento"
+      }
+    },
+    "/customers/auth/request-code": {
+      "post": {
+        "description": "Sem token prévio ou bypass por Authorization. JSON UTF-8 estrito de até 4 KiB; base64 do evento Gateway é decodificado antes do limite. Cache-Control no-store em todas as respostas.",
+        "operationId": "auth_requestCustomerAccessCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "document": {
+                    "description": "CPF/CNPJ numérico válido com ou sem máscara. O parser compara propriedades sem distinguir maiúsculas e rejeita duplicações.",
+                    "maxLength": 18,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "document"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "challengeId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "message": {
+                      "enum": [
+                        "Se o cadastro estiver apto, um código será enviado."
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "challengeId",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Identificador opaco e mensagem genérica; não comprova existência ou captura.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_Problem"
+                }
+              }
+            },
+            "description": "Corpo ou campos inválidos; não inicializa AWS/banco.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_Problem"
+                }
+              }
+            },
+            "description": "Limite/cooldown do cliente elegível atingido.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Segundos inteiros até nova solicitação permitida.",
+                "schema": {
+                  "pattern": "^[1-9][0-9]*$",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_Problem"
+                }
+              }
+            },
+            "description": "Falha técnica/timeout sem detalhes internos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "Solicitar código de acesso do cliente",
+        "x-allowed-roles": [],
+        "x-source-commit": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+        "x-source-component": "auth"
+      }
+    },
+    "/customers/auth/verify-code": {
+      "post": {
+        "description": "Sem token prévio ou bypass por Authorization. JSON UTF-8 estrito de até 4 KiB; base64 do evento Gateway é decodificado antes do limite. Cache-Control no-store em todas as respostas.",
+        "operationId": "auth_verifyCustomerAccessCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "challengeId": {
+                    "description": "Identificador não vazio do desafio.",
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "code": {
+                    "maxLength": 8,
+                    "minLength": 8,
+                    "pattern": "^[0-9]{8}$",
+                    "type": "string"
+                  },
+                  "document": {
+                    "description": "CPF/CNPJ numérico válido com ou sem máscara. O parser compara propriedades sem distinguir maiúsculas e rejeita duplicações.",
+                    "maxLength": 18,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "document",
+                  "challengeId",
+                  "code"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "JWT HS256, sem documento/código/OS nas claims.",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "String JSON contendo JWT Customer válido por dez minutos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_Problem"
+                }
+              }
+            },
+            "description": "Corpo ou campos inválidos; não inicializa AWS/banco.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_Problem"
+                }
+              }
+            },
+            "description": "Autenticação não autorizada; negativa genérica.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_Problem"
+                }
+              }
+            },
+            "description": "Falha técnica/timeout sem detalhes internos.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "Confirmar código de uso único e emitir JWT Customer",
+        "x-allowed-roles": [],
+        "x-source-commit": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+        "x-source-component": "auth"
+      }
+    },
+    "/webhooks/mercado-pago": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [],
+        "tags": [
+          "MercadoPagoWebhookEndpoints"
+        ],
+        "x-allowed-roles": [],
+        "x-source-commit": "b603ad0702626e8c7891b85c3bd7c77e28d5f762",
+        "x-source-component": "pagamento"
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "Placeholder sem ambiente ativo; substituir pelo endpoint provisionado.",
+      "url": "https://gateway.invalid/hom"
+    }
+  ],
+  "x-release-status": "candidate",
+  "x-route-map": {
+    "commitUrl": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/commit/2f6c6cc0d51a9a0147b7b1e0b37a039b658bf072",
+    "file": "public-routes.json",
+    "repository": "pknfelps/GerenciamentoMecanicaInfraestrutura",
+    "revision": "2f6c6cc0d51a9a0147b7b1e0b37a039b658bf072",
+    "sha256": "ddc92813f168f05f0e98d7153b11b1bbe7d40503a56f1fc28f75db0d9beddc6d"
+  },
+  "x-source-revisions": {
+    "atendimento": {
+      "commitUrl": "https://github.com/pknfelps/GerenciamentoMecanicaAtendimento/commit/f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+      "file": "sources/atendimento/openapi.json",
+      "kind": "dotnet-generated",
+      "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+      "revision": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+      "sha256": "0c352b34f945ab2b157e2f92a47c56f36ab2a68e6aab3467fef0467f4d153041",
+      "sourcePath": "src/GerenciamentoMecanicaAtendimento/GerenciamentoMecanicaAtendimento.csproj"
+    },
+    "auth": {
+      "commitUrl": "https://github.com/pknfelps/GerenciamentoMecanicaServerless/commit/a3f59e061f96f0f307035bf878304f3c78b9dd92",
+      "file": "sources/auth/openapi.json",
+      "kind": "git",
+      "repository": "pknfelps/GerenciamentoMecanicaServerless",
+      "revision": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+      "sha256": "0f0289021744900999b322b0aae31b909987dc87ca223a5b5c862eb8bb11c0d7",
+      "sourcePath": "contracts/openapi.json"
+    },
+    "catalogo-estoque": {
+      "commitUrl": "https://github.com/pknfelps/GerenciamentoMecanicaCatalogoEstoque/commit/24ce1a52357a6b492e74c26da6eb41f2c9377714",
+      "file": "sources/catalogo-estoque/openapi.json",
+      "kind": "dotnet-generated",
+      "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+      "revision": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+      "sha256": "f97e5b4dd5f90eb9a06f13c65180a9e02463fe536a0d750ff00b8d301fe8ef56",
+      "sourcePath": "src/GerenciamentoMecanicaCatalogoEstoque/GerenciamentoMecanicaCatalogoEstoque.csproj"
+    },
+    "compositor": {
+      "commitUrl": "https://github.com/pknfelps/GerenciamentoMecanicaOS/commit/f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+      "file": "sources/compositor/openapi.json",
+      "kind": "dotnet-generated",
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "revision": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+      "sha256": "a1273403b20edc9e91e9124f0a38752277f24402a2d9beb41024bc8989e40717",
+      "sourcePath": "src/GerenciamentoMecanicaOS.Compositor/GerenciamentoMecanicaOS.Compositor.csproj"
+    },
+    "os": {
+      "commitUrl": "https://github.com/pknfelps/GerenciamentoMecanicaOS/commit/f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+      "file": "sources/os/openapi.json",
+      "kind": "dotnet-generated",
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "revision": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+      "sha256": "c2a21203b2eccbc18bf8fe21242406aa5fec415f7294d59a86a925f3af300778",
+      "sourcePath": "src/GerenciamentoMecanicaOS/GerenciamentoMecanicaOS.csproj"
+    },
+    "pagamento": {
+      "commitUrl": "https://github.com/pknfelps/GerenciamentoMecanicaPagamento/commit/b603ad0702626e8c7891b85c3bd7c77e28d5f762",
+      "file": "sources/pagamento/openapi.json",
+      "kind": "dotnet-generated",
+      "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+      "revision": "b603ad0702626e8c7891b85c3bd7c77e28d5f762",
+      "sha256": "791d078b7eca6a190c5628461c4a033d709950f5ae05c0e9d01277ea708d9694",
+      "sourcePath": "src/GerenciamentoMecanicaPagamento/GerenciamentoMecanicaPagamento.csproj"
+    }
+  }
+}
