@@ -202,7 +202,7 @@ Os destroys de hom/prd preservam bootstrap, buckets/artefatos, ECR, IAM, Secrets
 - [Dashboards e alertas](observability/newrelic/README.md)
 - [Arquitetura e contratos](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/README.md)
 - [Postman central da Fase 4 e contrato avaliado](postman/README.md)
-- [Swagger UI estático — preparo e publicação](docs-site/README.md) · [URL prevista, pendente de publicação](https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/)
+- [Swagger UI estático — preparo e publicação](docs-site/README.md) · [Swagger público](https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/)
 - [OpenAPI da autenticação](https://github.com/pknfelps/GerenciamentoMecanicaServerless/blob/develop/contracts/openapi.json)
 
 O endpoint do ambiente é publicado em /mecanica/<ambiente>/gateway/v2/endpoint e no resumo do workflow Gateway. A interface SMTP4dev permanece privada, com acesso por port-forward autenticado em loopback; a caixa é efêmera e não envia mensagens externas.
@@ -213,3 +213,5 @@ A REQ-10-06 libera ao runtime de Pagamento somente Query no índice esparso Quot
 ### Telemetria operacional de e-mail em Hom
 
 A REQ-10-07 limita à role de e-mail e à pipeline de Hom os acessos necessários ao Collector e ao segredo New Relic; Prd permanece sem esses novos acessos. [Evidências e validações locais](docs/evidencias/req-10-07.md). A ativação nos arquivos não executa deploy ou Terraform apply.
+
+A [auditoria documental dos artefatos](docs/evidencias/req-11-11.md) preenche a checklist do candidato, identifica as correções de links e separa a evidência histórica dos aceites pendentes da entrega final.

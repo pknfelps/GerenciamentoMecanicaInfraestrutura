@@ -2,33 +2,62 @@
 
 [Guia de aplicação](README.md) · [Modelo de README](modelo-readme.md) · [Arquitetura](../arquitetura/README.md)
 
-Esta checklist será preenchida para a versão entregue nas REQ-11-02 a REQ-11-05 e conferida em conjunto na REQ-11-11. A existência de um arquivo no inventário não marca seu aceite. Cada campo de evidência deve identificar serviço, revisão e alvo verificável; dados de cobertura e deploy continuam pendentes até a respectiva execução/publicação.
+Pré-conferência da REQ-11-11 em 27/12/2026 para o candidato fase4-2026-12-27-rc1 e as correções locais dos READMEs: **40/60 itens documentais aprovados e 20/60 pendentes**. Ainda não é o aceite de uma release final. A existência de um arquivo no inventário não marca seu aceite. Cada campo de evidência deve identificar serviço, revisão e alvo verificável; dados de cobertura e deploy continuam pendentes até a respectiva execução/publicação.
 
 ## Critérios de conferência
 
-`[ ]` significa pendente. Marque `[x]` somente com a referência da revisão/evidência no registro do serviço. Use `N/A — motivo` quando a condição não existir naquele serviço, como fila própria em Atendimento; a justificativa deve constar no README. Uma mesma release não dispensa a cobertura individual dos quatro assemblies.
+`[ ]` significa pendente. Marque `[x]` somente com a referência da revisão/evidência no registro do serviço. Use `N/A — motivo` quando a condição não existir naquele serviço, como fila própria em Atendimento; a justificativa deve constar no README. Uma mesma release não dispensa a cobertura individual dos quatro assemblies. Nesta rodada, `[x]` identifica a conferência documental local, com correções de README ainda aguardando integração; não declara um novo deploy ou publicação de release.
 
 | ID | Item e forma de conferir | Atendimento | OS | Catálogo e Estoque | Pagamento |
 | --- | --- | --- | --- | --- | --- |
-| A01 | README com as seis seções na ordem aprovada e responsabilidade/dados do proprietário identificados. | [ ] | [ ] | [ ] | [ ] |
-| A02 | Código-fonte, solução, testes e configuração de build acessíveis na revisão entregue. | [ ] | [ ] | [ ] | [ ] |
-| A03 | Banco/modelo e fronteiras descritos, com links para schema/carga ou tabelas/índices e responsável pelo provisionamento. | [ ] | [ ] | [ ] | [ ] |
-| A04 | Chamadas HTTP/Invoke e eventos publicados/consumidos descritos com contratos, produtor/consumidor e versão quando aplicável. | [ ] | [ ] | [ ] | [ ] |
-| A05 | Papel na Saga e justificativa da coreografia no README, com link para sucesso, recusa, revisão e compensação na arquitetura geral. | [ ] | [ ] | [ ] | [ ] |
-| A06 | Pré-requisitos, configuração local de exemplo, inicialização e chamada simples conferíveis sem valores de credenciais reais. | [ ] | [ ] | [ ] | [ ] |
-| A07 | OpenAPI do serviço vinculado à revisão/release e contratos internos identificados; Postman central linkado quando publicado ou pendência explícita. | [ ] | [ ] | [ ] | [ ] |
+| A01 | README com as seis seções na ordem aprovada e responsabilidade/dados do proprietário identificados. | [x] | [x] | [x] | [x] |
+| A02 | Código-fonte, solução, testes e configuração de build acessíveis na revisão entregue. | [x] | [x] | [x] | [x] |
+| A03 | Banco/modelo e fronteiras descritos, com links para schema/carga ou tabelas/índices e responsável pelo provisionamento. | [x] | [x] | [x] | [x] |
+| A04 | Chamadas HTTP/Invoke e eventos publicados/consumidos descritos com contratos, produtor/consumidor e versão quando aplicável. | [x] | [x] | [x] | [x] |
+| A05 | Papel na Saga e justificativa da coreografia no README, com link para sucesso, recusa, revisão e compensação na arquitetura geral. | [x] | [x] | [x] | [x] |
+| A06 | Pré-requisitos, configuração local de exemplo, inicialização e chamada simples conferíveis sem valores de credenciais reais. | [x] | [x] | [x] | [x] |
+| A07 | OpenAPI do serviço vinculado à revisão/release e contratos internos identificados; Postman central linkado quando publicado ou pendência explícita. | [x] | [x] | [x] | [x] |
 | A08 | Dockerfile e comando de build identificados; imagem da entrega relacionada ao SHA e digest. | [ ] | [ ] | [ ] | [ ] |
-| A09 | Deployment, Services, ServiceAccount/configuração e overlays Hom/Prd vinculados à revisão; probes e namespace do proprietário identificados. | [ ] | [ ] | [ ] | [ ] |
-| A10 | CI/CD e destroy linkados, com finalidade e parâmetros/dependências explicados, incluindo acesso ao namespace e dados próprios. | [ ] | [ ] | [ ] | [ ] |
+| A09 | Deployment, Services, ServiceAccount/configuração e overlays Hom/Prd vinculados à revisão; probes e namespace do proprietário identificados. | [x] | [x] | [x] | [x] |
+| A10 | CI/CD e destroy linkados, com finalidade e parâmetros/dependências explicados, incluindo acesso ao namespace e dados próprios. | [x] | [x] | [x] | [x] |
 | A11 | Comando de testes e dependências reais/simuladas descritos; resultado TRX e testes ignorados identificados na evidência. | [ ] | [ ] | [ ] | [ ] |
 | A12 | Cobertura de linhas do assembly de produção ≥ 80%, com filtro, linhas cobertas/executáveis, percentual e relatório preservado. | [ ] | [ ] | [ ] | [ ] |
 | A13 | Release existente linkada no README, contendo referências ao relatório de cobertura, contrato e evidência de deploy da versão. | [ ] | [ ] | [ ] | [ ] |
 | A14 | Evidência do deploy informa SHA integrado/testado, digest, ambiente, execução/tentativa, namespace/Deployment e rollout observado. | [ ] | [ ] | [ ] | [ ] |
-| A15 | Links de arquitetura, contratos e evidências conferidos; pendências de Hom/release e limitações declaradas sem atribuir evidência indevida. | [ ] | [ ] | [ ] | [ ] |
+| A15 | Links de arquitetura, contratos e evidências conferidos; pendências de Hom/release e limitações declaradas sem atribuir evidência indevida. | [x] | [x] | [x] | [x] |
+
+## Conferência do candidato — REQ-11-11
+
+[Relatório detalhado](../evidencias/req-11-11.md) · [Registro estruturado](../evidencias/req-11-11.json) · [Swagger público](https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/) · [Lock Postman](../../postman/contract-lock.json)
+
+As revisões abaixo são as fontes do pacote candidato. As correções de README não alteram essas fontes, o contrato ou o código de produção; ficam em branches documentais separadas até revisão/integração. Um commit documental novo não é tratado como revisão já testada/implantada em Hom.
+
+| Serviço | Fonte do candidato | Correção local do README | Produção alterada desde o Hom registrado |
+| --- | --- | --- | --- |
+| Atendimento | [f8f51dd](https://github.com/pknfelps/GerenciamentoMecanicaAtendimento/tree/f8f51ddf17071ceaacf1c46a51e44e8f75e7a677) | `a4a6985` | Não; diferenças em README/destroy |
+| OS / Compositor | [f1ee114](https://github.com/pknfelps/GerenciamentoMecanicaOS/tree/f1ee11497a6dd1af316688764cbf14aefcf2a52f) | `9366bf5` | Sim |
+| Catálogo e Estoque | [24ce1a5](https://github.com/pknfelps/GerenciamentoMecanicaCatalogoEstoque/tree/24ce1a52357a6b492e74c26da6eb41f2c9377714) | `51d2d47` | Sim |
+| Pagamento | [b603ad0](https://github.com/pknfelps/GerenciamentoMecanicaPagamento/tree/b603ad0702626e8c7891b85c3bd7c77e28d5f762) | `b3cf03f` | Sim |
+
+Foram conferidos 153 links/caminhos nos quatro READMEs e corrigidas 28 referências ao commit ausente 89ac6be. As correções apontam para Infraestrutura 0f52191, revisão publicada. O relatório identifica a branch e o commit local por serviço. Contratos SQS: 13 schemas/exemplos válidos e iguais ao índice publicado. OpenAPI: seis fontes e consolidado válidos, 43 operações; Postman e Swagger usam o mesmo hash.
+
+Os oito ZIPs históricos foram novamente conferidos por SHA-256 e seus TRX/cobertura relidos; metadados atuais confirmaram os oito artefatos de CI e cinco registros de deploy ainda acessíveis, com expiração em março de 2027. Essa retenção não substitui a preservação na release. Não há releases publicadas dos quatro serviços na consulta da rodada.
+
+### Itens ainda sem aceite final
+
+| Item | O que está verificado | O que falta |
+| --- | --- | --- |
+| A08 | Dockerfiles, comandos e digests do Hom histórico. | Relacionar a imagem à versão final selecionada, sem reutilizar digest antigo como prova do código atual. |
+| A11 | Comandos/dependências descritos; TRX histórico acessível e sem falhos/ignorados. | Evidência da suíte completa correspondente à revisão efetivamente selecionada para entrega. |
+| A12 | Os quatro relatórios históricos superam 80%; Compositor tem evidência complementar separada. | Relatório da revisão final e preservação na release (REQ-06-08). |
+| A13 | URLs e artefatos de Actions identificados. | Criar/publicar a release autorizada com anexos e vinculá-la aos READMEs. |
+| A14 | Cinco registros históricos têm SHA, digest, tentativa e revisão do Deployment. | Aceite do ciclo/revisões da entrega (REQ-08-12); três repositórios têm alterações de produção posteriores ao Hom registrado. |
+
+O acesso público do Swagger foi comprovado pela REQ-11-10. O vínculo em notas de release e os rótulos antigos de publicação ainda precisam ser integrados/fechados. AUTH-16 é uma validação de produção de outra entrega e exige janela autorizada; não é usada para contornar as dependências desta checklist.
 
 ## Fontes por serviço
 
-Inventário de arquivos conferidos localmente em 15/12/2026. Os links por SHA fixam as fontes de revisão e podem depender da publicação dos commits locais; não são links de release nem comprovam que a versão tenha sido implantada.
+Inventário inicial de 15/12/2026, mantido como histórico; as fontes da rodada atual constam na seção anterior. Os links por SHA fixam as fontes de revisão e podem depender da publicação dos commits locais; não são links de release nem comprovam que a versão tenha sido implantada.
 
 | Serviço / revisão do inventário | Código, build e configuração | Kubernetes e operação | Contratos e dados |
 | --- | --- | --- | --- |
@@ -62,4 +91,4 @@ O contrato atual da [CI de cobertura](../../.github/workflows/reusable-dotnet-co
 
 As referências apontam para o código dos workflows, não para uma execução consultada nesta tarefa. A revisão reutilizável efetivamente fixada pelo serviço deve ser registrada na entrega. Preservar os relatórios na release resolve a retenção limitada de Actions; um link expirado deve ficar como pendência até existir evidência acessível.
 
-A [coleção Postman central](../../postman/README.md) existe desde a REQ-11-09, com validação local e snapshot preliminar; o aceite pelo Gateway atual e o vínculo à release continuam pendentes. O Swagger estático da release depende da REQ-11-10. Os percentuais, releases e deploys não foram inferidos dos arquivos existentes. A aplicação do modelo e o aceite final de cada repositório são tarefas posteriores.
+A [coleção Postman central](../../postman/README.md) possui aceite histórico integrado de 61 requisições e lock ativo vinculado ao candidato. O [Swagger público](https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/) publica esse mesmo contrato em modo de consulta. O vínculo final às releases, a preservação dos relatórios e o aceite do ciclo da entrega continuam pendentes; resultados históricos não foram atribuídos aos commits atuais.
