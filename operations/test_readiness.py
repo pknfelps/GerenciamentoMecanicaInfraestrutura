@@ -384,7 +384,7 @@ class ReadinessWorkflowTests(unittest.TestCase):
         self.assertLess(names.index('Check owner queues and payment tables before applying the workload'), names.index('Initialize the service PostgreSQL schema'))
         self.assertLess(names.index('Initialize the service PostgreSQL schema'), names.index('Render and apply the digest-pinned overlay'))
         base = load('base-provision.yml')
-        self.assertEqual(base['jobs']['gateway']['needs'], 'readiness')
+        self.assertIn('readiness', base['jobs']['gateway']['needs'])
         self.assertEqual(base['jobs']['readiness']['needs'], 'apply')
         self.assertEqual(base['jobs']['readiness']['with']['expectations'], '${{ needs.apply.outputs.readiness_expectations }}')
 
@@ -396,11 +396,11 @@ class ReadinessWorkflowTests(unittest.TestCase):
         for environment, branch, stage, allowed in (('hom', 'develop', 'data', True), ('prd', 'main', 'base', True),
                                                   ('hom', 'main', 'base', False), ('hom', 'develop', 'destroy', False)):
             result = subprocess.run([bash, '-c', guard], env=dict(os.environ, TARGET_ENVIRONMENT=environment, GITHUB_REF='refs/heads/'+branch,
-                    READINESS_STAGE=stage, GITHUB_REPOSITORY='pknfelps/GerenciamentoMecanicaInfraestrutura'), capture_output=True, timeout=10)
+                    EXPECTED_REVISION='', GITHUB_SHA='a'*40, READINESS_STAGE=stage, GITHUB_REPOSITORY='pknfelps/GerenciamentoMecanicaInfraestrutura'), capture_output=True, timeout=10)
             self.assertEqual(result.returncode == 0, allowed)
         self.assertIn('always()', steps[-1]['if'])
         self.assertFalse(any(step.get('continue-on-error') == 'true' for step in steps))
-        self.assertIn('readiness-check-github', steps[3]['with']['role-to-assume'])
+        self.assertTrue(any('readiness-check-github' in step.get('with',{}).get('role-to-assume','') for step in steps))
 
 
 if __name__ == '__main__':

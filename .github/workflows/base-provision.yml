@@ -1,9 +1,22 @@
 name: base-provision
-run-name: base-provision / ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }} / ${{ github.ref_name }}
+run-name: ${{ inputs.operation_id && format('cycle:{0}:{1}', inputs.operation_id, inputs.operation_step) || github.workflow }}
 
 on:
   workflow_dispatch:
     inputs:
+      expected_revision:
+        type: string
+        default: ''
+        description: Frozen repository SHA supplied by the coordinating operation
+      operation_id:
+        type: string
+        default: ''
+      operation_step:
+        type: string
+        default: ''
+      environment_lock:
+        type: string
+        default: ''
       environment:
         description: 'Destino: develop/hom ou main/prd'
         required: true
@@ -29,7 +42,19 @@ env:
   CHECKPOINT_DISABLE: '1'
 
 jobs:
+  lease:
+    uses: ./.github/workflows/reusable-operation-lease.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+      component: base
+      operation: provision
+      environment_lock: ${{ inputs.environment_lock || '' }}
+      expected_revision: ${{ inputs.expected_revision || '' }}
   plan:
+    needs: [lease]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
@@ -41,6 +66,12 @@ jobs:
     defaults:
       run:
         working-directory: terraform
+    env:
+      ENVIRONMENT_LOCK: ${{ needs.lease.outputs.receipt }}
+      LEASE_COMPONENT: base
+      LEASE_OPERATION: provision
+      LEASE_ENVIRONMENT: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+      EXPECTED_REVISION: ${{ inputs.expected_revision || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,6 +90,8 @@ jobs:
           role-to-assume: ${{ vars.AWS_BASE_ROLE_ARN }}
           allowed-account-ids: '121754142617'
           role-session-name: base-plan-${{ github.run_id }}
+      - name: Verify the frozen operation lease before owner mutations
+        run: python3 -B "$GITHUB_WORKSPACE/operations/cycle_lease.py" verify --environment "$LEASE_ENVIRONMENT" --component "$LEASE_COMPONENT" --operation "$LEASE_OPERATION" --expected "$EXPECTED_REVISION" --receipt "$ENVIRONMENT_LOCK"
       - name: Check New Relic credential metadata
         run: |
           secret="/mecanica/$TARGET_ENVIRONMENT/observability/newrelic-license-key"
@@ -92,7 +125,7 @@ jobs:
       - run: echo 'Plano desta execucao aprovado pelo Environment protegido.'
 
   apply:
-    needs: [plan, approval]
+    needs: [lease, plan, approval]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
@@ -103,6 +136,11 @@ jobs:
     outputs:
       readiness_expectations: ${{ steps.base_receipt.outputs.expected }}
     env:
+      ENVIRONMENT_LOCK: ${{ needs.lease.outputs.receipt }}
+      LEASE_COMPONENT: base
+      LEASE_OPERATION: provision
+      LEASE_ENVIRONMENT: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+      EXPECTED_REVISION: ${{ inputs.expected_revision || '' }}
       KUBECONFIG: /tmp/mecanica-kubeconfig
     steps:
       - uses: actions/checkout@v4
@@ -119,6 +157,8 @@ jobs:
           role-to-assume: ${{ vars.AWS_BASE_ROLE_ARN }}
           allowed-account-ids: '121754142617'
           role-session-name: base-apply-${{ github.run_id }}
+      - name: Verify the frozen operation lease before owner mutations
+        run: python3 -B "$GITHUB_WORKSPACE/operations/cycle_lease.py" verify --environment "$LEASE_ENVIRONMENT" --component "$LEASE_COMPONENT" --operation "$LEASE_OPERATION" --expected "$EXPECTED_REVISION" --receipt "$ENVIRONMENT_LOCK"
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ needs.plan.outputs.artifact_id }}
@@ -222,12 +262,33 @@ jobs:
   gateway:
     name: Provision Gateway after base
     if: ${{ inputs.gateway_component_revisions != '' }}
-    needs: readiness
+    needs: [lease, readiness]
     uses: ./.github/workflows/gateway-provision.yml
     permissions:
       contents: read
       actions: read
       id-token: write
     with:
+      expected_revision: ${{ inputs.expected_revision || github.sha }}
+      environment_lock: ${{ needs.lease.outputs.receipt }}
       environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
       component_revisions: ${{ inputs.gateway_component_revisions }}
+
+  release:
+    needs:
+    - lease
+    - apply
+    - readiness
+    - gateway
+    if: ${{ always() && needs.lease.outputs.owned_receipt != '' && (needs.apply.result == 'success' && needs.readiness.result == 'success' && (needs.gateway.result == 'success' || needs.gateway.result == 'skipped')) }}
+    uses: ./.github/workflows/reusable-operation-lease.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment || (github.ref_name == 'develop' && 'hom' || 'prd') }}
+      component: base
+      operation: provision
+      command: release
+      environment_lock: ${{ needs.lease.outputs.owned_receipt }}
+      expected_revision: ${{ inputs.expected_revision || '' }}

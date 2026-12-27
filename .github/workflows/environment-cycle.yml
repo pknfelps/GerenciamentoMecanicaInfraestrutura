@@ -1,0 +1,71 @@
+name: Environment cycle coordinator
+run-name: Environment cycle / ${{ inputs.environment }} / ${{ inputs.operation }} / ${{ inputs.mode }}
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Plan the graph, run a new operation, or resume a checkpoint
+        type: choice
+        default: plan
+        options:
+        - plan
+        - run
+        - resume
+        required: true
+      environment:
+        type: choice
+        default: hom
+        options:
+        - hom
+        - prd
+        required: true
+      operation:
+        type: choice
+        default: provision
+        options:
+        - provision
+        - update
+        - destroy
+        required: true
+      revisions:
+        description: JSON with the seven complete repository SHAs (operations/environment-cycle.md)
+        type: string
+        required: true
+      operation_id:
+        description: UUID of the operation to resume
+        type: string
+      retry_steps:
+        description: JSON array of known failed terminal steps to retry after owner/cloud verification
+        type: string
+        default: '[]'
+      recovery_runs:
+        description: JSON step-to-run-ID map for explicitly verified uncertain dispatches
+        type: string
+        default: '{}'
+      recovery_reason:
+        description: Non-secret record of the owner/cloud verification before retry
+        type: string
+      expected_revision:
+        description: Internal continuation guard for the Infrastructure SHA
+        type: string
+permissions: {}
+concurrency:
+  group: environment-cycle-${{ inputs.environment }}
+  queue: max
+jobs:
+  coordinate:
+    uses: ./.github/workflows/reusable-environment-cycle.yml
+    permissions:
+      contents: read
+      id-token: write
+    secrets: inherit
+    with:
+      mode: ${{ inputs.mode }}
+      environment: ${{ inputs.environment }}
+      operation: ${{ inputs.operation }}
+      revisions: ${{ inputs.revisions }}
+      operation_id: ${{ inputs.operation_id }}
+      retry_steps: ${{ inputs.retry_steps }}
+      recovery_runs: ${{ inputs.recovery_runs }}
+      recovery_reason: ${{ inputs.recovery_reason }}
+      expected_revision: ${{ inputs.expected_revision }}

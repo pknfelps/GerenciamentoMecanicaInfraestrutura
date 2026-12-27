@@ -89,7 +89,9 @@
     "aws_vpc.main",
     "aws_vpc_endpoint.s3",
     "aws_vpc_security_group_egress_rule.gateway_to_nlb",
-    "aws_vpc_security_group_egress_rule.gateway_to_workload_listeners"
+    "aws_vpc_security_group_egress_rule.gateway_to_workload_listeners",
+    "aws_eks_access_entry.readiness_check",
+    "aws_eks_access_policy_association.readiness_check"
   ],
   "gateway": [
     "aws_api_gateway_deployment.gateway",

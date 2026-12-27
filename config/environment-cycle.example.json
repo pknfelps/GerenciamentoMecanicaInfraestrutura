@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "environment": "hom",
+  "operation": "provision",
+  "revisions": {
+    "infrastructure": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "database": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "serverless": "cccccccccccccccccccccccccccccccccccccccc",
+    "atendimento": "dddddddddddddddddddddddddddddddddddddddd",
+    "os": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "catalogo-estoque": "ffffffffffffffffffffffffffffffffffffffff",
+    "pagamento": "1111111111111111111111111111111111111111"
+  }
+}

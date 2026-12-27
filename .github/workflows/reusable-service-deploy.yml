@@ -3,6 +3,10 @@ name: Service deploy to EKS
 on:
   workflow_call:
     inputs:
+      expected_revision:
+        type: string
+        default: ''
+        description: Frozen repository SHA supplied by the coordinating operation
       operation:
         description: deploy or manual Hom namespace authorization validation (validate-access)
         type: string
@@ -87,13 +91,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
+      EXPECTED_REVISION: ${{ inputs.expected_revision }}
       REQUESTED_OPERATION: ${{ inputs.operation }}
     steps:
       - name: Guard operation, branch and environment
         run: |
           set -euo pipefail
+          [[ -z "${EXPECTED_REVISION:-}" || "$EXPECTED_REVISION" == "$GITHUB_SHA" ]]
           case "$REQUESTED_OPERATION" in
             deploy) ;;
+            provision-resources)
+              [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
+              case "$OPENAPI_COMPONENT" in os|catalogo-estoque|pagamento) ;; *) exit 1 ;; esac ;;
             validate-access)
               [[ "$GITHUB_EVENT_NAME:$DEPLOY_ENVIRONMENT:$GITHUB_REF" == 'workflow_dispatch:hom:refs/heads/develop' ]] || {
                 echo '::error::Access validation requires manual develop/hom.'; exit 1;
@@ -158,7 +167,7 @@ jobs:
 
   evidence:
     needs: request
-    if: inputs.operation == 'deploy'
+    if: contains(fromJSON('["deploy","provision-resources"]'), inputs.operation)
     name: Verify the approved PR CI
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -269,6 +278,8 @@ jobs:
             "$tests" "$coverage" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$CI_RUN_ID" "$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
 
   deploy:
+    if: >-
+      inputs.operation == 'deploy'
     name: Publish and roll out by digest
     needs: evidence
     runs-on: ubuntu-24.04
@@ -549,3 +560,129 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/deploy-infrastructure/operations/environment_lock.py" \
             --environment "$DEPLOY_ENVIRONMENT" release --receipt "$OWNED_LOCK"
+
+  resources_plan:
+    if: inputs.operation == 'provision-resources'
+    needs: evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      artifact_id: ${{ steps.saved.outputs.artifact-id }}
+    env:
+      ENVIRONMENT_LOCK: ${{ inputs.environment_lock }}
+      TF_INPUT: 'false'
+      TF_IN_AUTOMATION: 'true'
+      TF_WORKSPACE: default
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .operation-tools
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.15.9
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: ${{ vars[inputs.aws_role_variable] }}
+          allowed-account-ids: '121754142617'
+          role-session-name: resources-plan-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify the owner's operation lease
+        run: python3 -B .operation-tools/operations/cycle_lease.py verify --environment "$DEPLOY_ENVIRONMENT" --component "$OPENAPI_COMPONENT" --operation provision --receipt "$ENVIRONMENT_LOCK"
+      - name: Save and inspect the owner provisioning plan
+        run: |
+          set -euo pipefail
+          terraform -chdir=terraform init -backend-config="backends/$DEPLOY_ENVIRONMENT.hcl" -lockfile=readonly
+          terraform -chdir=terraform validate -no-color
+          terraform -chdir=terraform plan -var="environment=$DEPLOY_ENVIRONMENT" -out=tfplan -no-color -lock-timeout=60s
+          terraform -chdir=terraform show -json tfplan > "$RUNNER_TEMP/owner-plan.json"
+          python3 -B .operation-tools/operations/cycle_resources.py --plan "$RUNNER_TEMP/owner-plan.json" --component "$OPENAPI_COMPONENT" --environment "$DEPLOY_ENVIRONMENT"
+          terraform -chdir=terraform show -no-color tfplan > terraform/tfplan.txt
+      - id: saved
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: owner-resources-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            terraform/tfplan
+            terraform/tfplan.txt
+          if-no-files-found: error
+
+  resources_approval:
+    needs: resources_plan
+    runs-on: ubuntu-24.04
+    environment: ${{ format('{0}-approval', inputs.environment) }}
+    permissions: {}
+    steps:
+      - run: echo 'Plano do proprietario liberado pelo Environment protegido.'
+
+  resources_apply:
+    needs: [resources_plan, resources_approval]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      ENVIRONMENT_LOCK: ${{ inputs.environment_lock }}
+      TF_INPUT: 'false'
+      TF_IN_AUTOMATION: 'true'
+      TF_WORKSPACE: default
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .operation-tools
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.15.9
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-region: us-east-1
+          role-to-assume: ${{ vars[inputs.aws_role_variable] }}
+          allowed-account-ids: '121754142617'
+          role-session-name: resources-apply-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify the owner's operation lease
+        run: python3 -B .operation-tools/operations/cycle_lease.py verify --environment "$DEPLOY_ENVIRONMENT" --component "$OPENAPI_COMPONENT" --operation provision --receipt "$ENVIRONMENT_LOCK"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.resources_plan.outputs.artifact_id }}
+          path: terraform
+          merge-multiple: true
+      - name: Apply exactly the approved owner plan
+        env:
+          READINESS_TOOLS_REVISION: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          terraform -chdir=terraform init -backend-config="backends/$DEPLOY_ENVIRONMENT.hcl" -lockfile=readonly
+          terraform -chdir=terraform show -json tfplan > "$RUNNER_TEMP/owner-plan.json"
+          python3 -B .operation-tools/operations/cycle_resources.py --plan "$RUNNER_TEMP/owner-plan.json" --component "$OPENAPI_COMPONENT" --environment "$DEPLOY_ENVIRONMENT"
+          terraform -chdir=terraform apply -no-color -lock-timeout=60s tfplan
+          jq -n --arg environment "$DEPLOY_ENVIRONMENT" --arg component "$OPENAPI_COMPONENT" --arg revision "$REVISION" \
+            '{schemaVersion:1,environment:$environment,component:$component,revision:$revision}' > "$RUNNER_TEMP/data-expected.json"
+          python3 -B .operation-tools/operations/readiness.py owner-data --expected "$RUNNER_TEMP/data-expected.json" --report "$RUNNER_TEMP/owner-data-readiness.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: owner-resources-${{ inputs.namespace }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/owner-data-readiness.json
+          if-no-files-found: ignore
