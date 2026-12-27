@@ -1,0 +1,59 @@
+{
+  "scope": "Offline comparison with the preserved prior Hom contract evidence. No new deployment or AWS query.",
+  "components": {
+    "auth": {
+      "currentRevision": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+      "historicalRevision": "41a81ed8256789c63a15aa6feca95696b84b99c2",
+      "historicalRepository": "pknfelps/GerenciamentoMecanicaServerless",
+      "historicalSha256": "0f0289021744900999b322b0aae31b909987dc87ca223a5b5c862eb8bb11c0d7",
+      "historicalS3VersionId": "aK1RzYYmYLs0yqFxshK24xqVqqy34_ur",
+      "canonicalJsonSha256": "9256edf624c8ce8f50b42f1715fa3d0afb778d1271a7897392ca7c0c8e41e6cd",
+      "jsonEqual": true
+    },
+    "atendimento": {
+      "currentRevision": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+      "historicalRevision": "c089998c18698e34ed6422429a2ed847466d8b01",
+      "historicalRepository": "pknfelps/GerenciamentoMecanicaAtendimento",
+      "historicalSha256": "0c352b34f945ab2b157e2f92a47c56f36ab2a68e6aab3467fef0467f4d153041",
+      "historicalS3VersionId": "az118IWYr9oZ9sP5SiADnVDse84Q4hpw",
+      "canonicalJsonSha256": "208cd6d17e9f0e29d446a8b2a6157574ad3dce8943365c67058426e9b8d615b5",
+      "jsonEqual": true
+    },
+    "catalogo-estoque": {
+      "currentRevision": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+      "historicalRevision": "06daa923ad98962f6a769f84083874e88ae6fb7f",
+      "historicalRepository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+      "historicalSha256": "f97e5b4dd5f90eb9a06f13c65180a9e02463fe536a0d750ff00b8d301fe8ef56",
+      "historicalS3VersionId": "Y46Bj0YluYchlnHocDCsvLksZy0bE_2E",
+      "canonicalJsonSha256": "293cffca052cab16182f68bd4b500db509f4914f07c8d254c1a60ed9ccd65d99",
+      "jsonEqual": true
+    },
+    "os": {
+      "currentRevision": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+      "historicalRevision": "72dc75d43cc96ae98ead17c4a4f77b490be612d8",
+      "historicalRepository": "pknfelps/GerenciamentoMecanicaOS",
+      "historicalSha256": "c2a21203b2eccbc18bf8fe21242406aa5fec415f7294d59a86a925f3af300778",
+      "historicalS3VersionId": "gGsNjqLy4.JpL098uNOz3HeqNmbSCOSw",
+      "canonicalJsonSha256": "3d5bbfe6e25d19e3a210836e0216200d07013c488f807de610ef3a93ce5a654b",
+      "jsonEqual": true
+    },
+    "compositor": {
+      "currentRevision": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+      "historicalRevision": "72dc75d43cc96ae98ead17c4a4f77b490be612d8",
+      "historicalRepository": "pknfelps/GerenciamentoMecanicaOS",
+      "historicalSha256": "a1273403b20edc9e91e9124f0a38752277f24402a2d9beb41024bc8989e40717",
+      "historicalS3VersionId": "7WDW_Av.ctpIGth.XFXa4I8.8ArMjEaD",
+      "canonicalJsonSha256": "ac96472f7d5df144ea79e4215f98feeda1f1da1773b58c351a1ab7fa85140e67",
+      "jsonEqual": true
+    },
+    "pagamento": {
+      "currentRevision": "b603ad0702626e8c7891b85c3bd7c77e28d5f762",
+      "historicalRevision": "a4bbad02ebeaffce8fb03c09f735f4f41c6673e5",
+      "historicalRepository": "pknfelps/GerenciamentoMecanicaPagamento",
+      "historicalSha256": "791d078b7eca6a190c5628461c4a033d709950f5ae05c0e9d01277ea708d9694",
+      "historicalS3VersionId": "En3mAheK9XC_0AQaU7xeN3JfwaV1_e_t",
+      "canonicalJsonSha256": "4696732b233c806731b899742ee7059d205aacae0561abe21e3ae5bf166dc510",
+      "jsonEqual": true
+    }
+  }
+}

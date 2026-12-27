@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "version": "fase4-2026-12-27-rc1",
+  "status": "candidate",
+  "routeMap": {
+    "repository": "pknfelps/GerenciamentoMecanicaInfraestrutura",
+    "revision": "2f6c6cc0d51a9a0147b7b1e0b37a039b658bf072",
+    "file": "public-routes.json",
+    "sha256": "ddc92813f168f05f0e98d7153b11b1bbe7d40503a56f1fc28f75db0d9beddc6d"
+  },
+  "sources": {
+    "auth": {
+      "repository": "pknfelps/GerenciamentoMecanicaServerless",
+      "revision": "a3f59e061f96f0f307035bf878304f3c78b9dd92",
+      "file": "sources/auth/openapi.json",
+      "sha256": "0f0289021744900999b322b0aae31b909987dc87ca223a5b5c862eb8bb11c0d7",
+      "kind": "git",
+      "sourcePath": "contracts/openapi.json"
+    },
+    "atendimento": {
+      "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+      "revision": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+      "file": "sources/atendimento/openapi.json",
+      "sha256": "0c352b34f945ab2b157e2f92a47c56f36ab2a68e6aab3467fef0467f4d153041",
+      "kind": "dotnet-generated",
+      "sourcePath": "src/GerenciamentoMecanicaAtendimento/GerenciamentoMecanicaAtendimento.csproj"
+    },
+    "catalogo-estoque": {
+      "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+      "revision": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+      "file": "sources/catalogo-estoque/openapi.json",
+      "sha256": "f97e5b4dd5f90eb9a06f13c65180a9e02463fe536a0d750ff00b8d301fe8ef56",
+      "kind": "dotnet-generated",
+      "sourcePath": "src/GerenciamentoMecanicaCatalogoEstoque/GerenciamentoMecanicaCatalogoEstoque.csproj"
+    },
+    "os": {
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "revision": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+      "file": "sources/os/openapi.json",
+      "sha256": "c2a21203b2eccbc18bf8fe21242406aa5fec415f7294d59a86a925f3af300778",
+      "kind": "dotnet-generated",
+      "sourcePath": "src/GerenciamentoMecanicaOS/GerenciamentoMecanicaOS.csproj"
+    },
+    "compositor": {
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "revision": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+      "file": "sources/compositor/openapi.json",
+      "sha256": "a1273403b20edc9e91e9124f0a38752277f24402a2d9beb41024bc8989e40717",
+      "kind": "dotnet-generated",
+      "sourcePath": "src/GerenciamentoMecanicaOS.Compositor/GerenciamentoMecanicaOS.Compositor.csproj"
+    },
+    "pagamento": {
+      "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+      "revision": "b603ad0702626e8c7891b85c3bd7c77e28d5f762",
+      "file": "sources/pagamento/openapi.json",
+      "sha256": "791d078b7eca6a190c5628461c4a033d709950f5ae05c0e9d01277ea708d9694",
+      "kind": "dotnet-generated",
+      "sourcePath": "src/GerenciamentoMecanicaPagamento/GerenciamentoMecanicaPagamento.csproj"
+    }
+  }
+}

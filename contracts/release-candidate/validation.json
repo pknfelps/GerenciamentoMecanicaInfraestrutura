@@ -1,0 +1,45 @@
+{
+  "candidateVersion": "fase4-2026-12-27-rc1",
+  "status": "candidate",
+  "openapiSha256": "be7485f70b19c6f82fe53223e6e23b970efccbb469a16b550e70caca6c2c0bd3",
+  "formalOpenApi": {
+    "version": "3.0.3",
+    "validator": "openapi-spec-validator==0.7.2",
+    "documents": 7,
+    "result": "passed"
+  },
+  "routeMap": {
+    "operations": 43,
+    "components": 6,
+    "methodsPathsAuthenticationProfiles": "passed"
+  },
+  "operationalSuite": {
+    "tests": 139,
+    "failed": 0,
+    "skipped": 0,
+    "newReleaseTests": 25,
+    "dockerCollector": "passed"
+  },
+  "postmanDisposableCandidateCopy": {
+    "target": "loopback-mock-only",
+    "requests": 61,
+    "assertions": 129,
+    "negativeCases": 9,
+    "result": "passed",
+    "versionedLockChanged": false
+  },
+  "workflowActionlint": "passed",
+  "sourceDotnetExports": {
+    "projects": 5,
+    "sdk": "10.0.402",
+    "result": "passed"
+  },
+  "historicalHomComparison": "six source JSON documents equal; historical runtime evidence kept separate",
+  "notPerformed": [
+    "AWS deployment",
+    "GitHub Pages publication",
+    "final release publication",
+    "new payment",
+    "pull request"
+  ]
+}

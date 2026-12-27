@@ -1,0 +1,88 @@
+{
+  "auth": {
+    "homPilot": true,
+    "repository": "pknfelps/GerenciamentoMecanicaServerless",
+    "routes": {
+      "POST /Authentication": [],
+      "POST /customers/auth/request-code": [],
+      "POST /customers/auth/verify-code": [],
+      "POST /Users": ["Admin"],
+      "GET /Users": ["Admin", "Mechanic"],
+      "PATCH /Users": ["Admin", "Mechanic"],
+      "DELETE /Users": ["Admin"]
+    }
+  },
+  "atendimento": {
+    "listenerPort": 8081,
+    "nodePort": 30081,
+    "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+    "routes": {
+      "GET /Customers": ["Mechanic"],
+      "POST /Customers": ["Mechanic"],
+      "PATCH /Customers/{id}": ["Mechanic"],
+      "DELETE /Customers/{id}": ["Mechanic"],
+      "GET /Vehicles": ["Mechanic"],
+      "POST /Vehicles": ["Mechanic"],
+      "PATCH /Vehicles/{id}": ["Mechanic"],
+      "DELETE /Vehicles/{id}": ["Mechanic"]
+    }
+  },
+  "catalogo-estoque": {
+    "listenerPort": 8083,
+    "nodePort": 30083,
+    "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+    "routes": {
+      "GET /Catalog": ["Mechanic"],
+      "POST /Catalog": ["Mechanic"],
+      "PATCH /Catalog/{id}": ["Mechanic"],
+      "DELETE /Catalog/{serviceId}": ["Mechanic"],
+      "GET /Stock": ["Mechanic"],
+      "POST /Stock": ["Mechanic"],
+      "DELETE /Stock/{id}": ["Mechanic"],
+      "POST /Stock/amount/{id}": ["Mechanic"],
+      "PATCH /Stock/amount/{id}": ["Mechanic"],
+      "PATCH /Stock/price/{id}": ["Mechanic"]
+    }
+  },
+  "os": {
+    "listenerPort": 8082,
+    "nodePort": 30082,
+    "homPilot": true,
+    "repository": "pknfelps/GerenciamentoMecanicaOS",
+    "routes": {
+      "POST /Orders": ["Mechanic"],
+      "GET /Orders/{id}/status": ["Mechanic", "Customer"],
+      "PATCH /Orders/{id}/diagnosis/start": ["Mechanic"],
+      "PATCH /Orders/{id}/diagnosis/complete": ["Mechanic"],
+      "POST /Orders/{id}/services": ["Mechanic"],
+      "PATCH /Orders/{id}/services": ["Mechanic"],
+      "POST /Orders/{id}/materials": ["Mechanic"],
+      "PATCH /Orders/{id}/materials": ["Mechanic"],
+      "PATCH /Orders/{id}/execution/start": ["Mechanic"],
+      "PATCH /Orders/{id}/execution/complete": ["Mechanic"],
+      "PATCH /Orders/{id}/delivery": ["Mechanic"]
+    }
+  },
+  "compositor": {
+    "listenerPort": 8085,
+    "nodePort": 30085,
+    "homPilot": true,
+    "repository": "pknfelps/GerenciamentoMecanicaOS",
+    "routes": {
+      "GET /Orders/{id}/details": ["Mechanic"],
+      "GET /Orders/operational": ["Mechanic"],
+      "GET /Orders": ["Mechanic"]
+    }
+  },
+  "pagamento": {
+    "listenerPort": 8084,
+    "nodePort": 30084,
+    "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+    "routes": {
+      "GET /Orders/{order_id}/payment-details": ["Customer"],
+      "PATCH /Orders/{order_id}/quotes/{quote_version}/decision": ["Customer"],
+      "POST /Orders/{order_id}/quotes/{quote_version}/request-changes": ["Customer"],
+      "POST /webhooks/mercado-pago": []
+    }
+  }
+}
