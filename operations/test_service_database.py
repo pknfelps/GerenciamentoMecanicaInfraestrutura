@@ -52,6 +52,7 @@ class ServiceDatabaseTests(unittest.TestCase):
         with (
             patch("service_database.schema_payload", return_value=({"Init.sql": "SELECT 1;"}, "checksum")),
             patch("service_database.get_credentials", return_value={"APP_PASSWORD": "test"}),
+            patch("service_database.initialization_target", return_value="d" * 64),
             patch("service_database.invoke", side_effect=kubectl) as kube,
             contextlib.redirect_stdout(io.StringIO()),
             self.assertRaisesRegex(ValueError, "Job PostgreSQL falhou"),
@@ -65,3 +66,28 @@ class ServiceDatabaseTests(unittest.TestCase):
             ["kubectl", "-n", "os", "delete", "secret/postgresql-init", "configmap/postgresql-init", "--ignore-not-found"],
             kube.call_args.args[0],
         )
+
+
+    def test_successful_job_receipt_is_published_before_cleanup_without_credentials(self):
+        from test_readiness import job
+        calls = []
+        def invoke(command, manifest=None):
+            calls.append((command, manifest))
+            if manifest and manifest["kind"] == "Job":
+                return '{"metadata":{"uid":"job-uid"}}'
+            if command[3:5] == ["get", "job/postgresql-init"]:
+                return json.dumps(job())
+            return ""
+        with patch("service_database.schema_payload", return_value=({"Init.sql": "SELECT 1;"}, "c" * 64)), \
+                patch("service_database.get_credentials", return_value={"APP_PASSWORD": "DO_NOT_COPY"}), \
+                patch("service_database.initialization_target", return_value="d" * 64), \
+                patch("service_database.invoke", side_effect=invoke), contextlib.redirect_stdout(io.StringIO()), \
+                patch.dict("os.environ", {"RUNNER_TEMP": ""}):
+            initialize("hom", "os", Path("."), "a" * 40)
+        index, receipt = next((i, manifest) for i, (_, manifest) in enumerate(calls)
+                              if manifest and manifest["kind"] == "ConfigMap" and manifest["metadata"]["name"] == "schema-readiness")
+        value = json.loads(receipt["data"]["receipt.json"])
+        self.assertTrue(value["jobComplete"] and value["schemaAndSeedVerified"] and value["applicationAccessVerified"])
+        self.assertEqual(value["initializationTargetSha256"], "d" * 64)
+        self.assertNotIn("DO_NOT_COPY", json.dumps(value))
+        self.assertLess(index, len(calls) - 2)

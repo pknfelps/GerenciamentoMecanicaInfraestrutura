@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 from time import monotonic, sleep
 
+from readiness import completed_job
+
 
 POSTGRES_NAMESPACES = {"atendimento", "os", "catalogo-estoque"}
 JOB = "postgresql-init"
@@ -44,6 +46,17 @@ def get_credentials(environment, namespace):
     return connection_values(namespace, initializer, application)
 
 
+def initialization_target(environment):
+    name = f"/mecanica/{environment}/database/v2/initialization-target"
+    value = json.loads(invoke(["aws", "ssm", "get-parameter", "--name", name, "--no-with-decryption", "--output", "json"]))["Parameter"]
+    if value.get("Name") != name or value.get("Type") != "String":
+        raise ValueError("Metadado de inicializacao fora da fronteira do ambiente.")
+    target = json.loads(value["Value"])
+    if not isinstance(target.get("instanceId"), str) or not target["instanceId"]:
+        raise ValueError("Instancia do banco nao identificada no alvo de inicializacao.")
+    return hashlib.sha256(json.dumps(target, sort_keys=True).encode()).hexdigest()
+
+
 def connection_values(namespace, initializer, application):
     database = "mecanica_" + namespace.replace("-", "_")
     for credentials, suffix in ((initializer, "init"), (application, "app")):
@@ -75,7 +88,7 @@ def schema_payload(service_root):
 def job_spec(namespace, revision, checksum):
     return {
         "apiVersion": "batch/v1", "kind": "Job",
-        "metadata": {"name": JOB, "namespace": namespace, "annotations": {"mecanica/source-sha": revision}},
+        "metadata": {"name": JOB, "namespace": namespace, "annotations": {"mecanica/source-sha": revision, "mecanica/schema-sha256": checksum}},
         "spec": {
             "suspend": True, "backoffLimit": 0, "activeDeadlineSeconds": 180, "ttlSecondsAfterFinished": 900,
             "template": {"spec": {
@@ -105,7 +118,7 @@ def wait_for_job(kube):
         conditions = {c["type"] for c in job.get("status", {}).get("conditions", []) if c["status"] == "True"}
         if "Complete" in conditions:
             print(kube("logs", f"job/{JOB}"), flush=True)
-            return
+            return job
         if "Failed" in conditions:
             try:
                 print(kube("logs", f"job/{JOB}"), flush=True)
@@ -131,6 +144,8 @@ def initialize(environment, namespace, service_root, revision):
 
     data, digest = schema_payload(service_root)
     credentials = get_credentials(environment, namespace)
+    database_target = initialization_target(environment)
+    kube("delete", "configmap/schema-readiness", "--ignore-not-found")
     cleanup()
     try:
         job = json.loads(kube("create", "-f", "-", "-o", "json", manifest=job_spec(namespace, revision, digest)))
@@ -142,7 +157,14 @@ def initialize(environment, namespace, service_root, revision):
             "apiVersion": "v1", "kind": "Secret", "metadata": metadata, "type": "Opaque", "stringData": credentials,
         })
         kube("patch", f"job/{JOB}", "--type=merge", "-p", '{"spec":{"suspend":false}}')
-        wait_for_job(kube)
+        completed = wait_for_job(kube)
+        evidence = completed_job(completed, revision, digest, namespace)
+        evidence.update(environment=environment, component=namespace, schemaAndSeedVerified=True, applicationAccessVerified=True, initializationTargetSha256=database_target, infrastructureRevision=os.environ.get("READINESS_TOOLS_REVISION", ""))
+        kube("apply", "-f", "-", manifest={"apiVersion": "v1", "kind": "ConfigMap",
+             "metadata": {"name": "schema-readiness", "namespace": namespace},
+             "data": {"receipt.json": json.dumps(evidence)}})
+        if os.environ.get("RUNNER_TEMP"):
+            (Path(os.environ["RUNNER_TEMP"]) / "schema-readiness.json").write_text(json.dumps(evidence) + "\n", encoding="utf-8")
     finally:
         cleanup()
     return digest

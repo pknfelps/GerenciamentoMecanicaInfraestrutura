@@ -42,3 +42,16 @@ output "contract_revisions" {
     auth_sha256 = filesha256(var.auth_contract_file)
   }
 }
+
+output "readiness_expectations" {
+  value = {
+    schemaVersion      = 1
+    environment        = var.environment
+    componentRevisions = var.component_revisions
+    gateway = {
+      apiId        = aws_api_gateway_rest_api.gateway.id
+      deploymentId = aws_api_gateway_deployment.gateway.id
+      vpcLinkId    = aws_apigatewayv2_vpc_link.api.id
+    }
+  }
+}

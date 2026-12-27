@@ -210,5 +210,24 @@ jobs:
           diff --recursive .inputs/public "$approved"
       - name: Apply approved plan
         run: terraform apply -no-color -lock-timeout=60s tfplan
+      - name: Check deployed Fase 4 Gateway readiness
+        id: readiness
+        env:
+          READINESS_TOOLS_REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          terraform output -json readiness_expectations > "$RUNNER_TEMP/gateway-expected.json"
+          if [ "$(jq '.componentRevisions | length' "$RUNNER_TEMP/gateway-expected.json")" = 6 ]; then
+            python3 -B ../operations/readiness.py gateway --expected "$RUNNER_TEMP/gateway-expected.json" --report "$RUNNER_TEMP/gateway-readiness.json"
+          else
+            echo 'Piloto/monolito: gate completo REQ-09-12 nao executado; manter validacao especifica.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Preserve Gateway readiness evidence
+        if: ${{ always() && steps.readiness.outcome != '' && steps.readiness.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: readiness-gateway-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gateway-readiness.json
+          if-no-files-found: ignore
       - name: Show public endpoint
         run: terraform output -raw endpoint >> "$GITHUB_STEP_SUMMARY"

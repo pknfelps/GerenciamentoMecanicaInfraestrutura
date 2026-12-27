@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "environment": "hom",
+  "base": {
+    "revision": "dddddddddddddddddddddddddddddddddddddddd",
+    "kubernetesVersion": "1.36"
+  },
+  "database": {
+    "revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "services": {
+    "atendimento": {
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "image": "121754142617.dkr.ecr.us-east-1.amazonaws.com/mecanica/atendimento@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "schemaSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "os": {
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "image": "121754142617.dkr.ecr.us-east-1.amazonaws.com/mecanica/os@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "schemaSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "catalogo-estoque": {
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "image": "121754142617.dkr.ecr.us-east-1.amazonaws.com/mecanica/catalogo-estoque@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "schemaSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "pagamento": {
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "image": "121754142617.dkr.ecr.us-east-1.amazonaws.com/mecanica/pagamento@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "compositor": {
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "image": "121754142617.dkr.ecr.us-east-1.amazonaws.com/mecanica/compositor@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "functions": {
+    "auth": {
+      "revision": "ffffffffffffffffffffffffffffffffffffffff",
+      "version": "2",
+      "authorizerVersion": "3"
+    },
+    "email": {
+      "revision": "1111111111111111111111111111111111111111",
+      "version": "4"
+    }
+  },
+  "gateway": {
+    "apiId": "api123",
+    "deploymentId": "dep123",
+    "vpcLinkId": "link123"
+  },
+  "componentRevisions": {
+    "auth": "ffffffffffffffffffffffffffffffffffffffff",
+    "atendimento": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "os": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "catalogo-estoque": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pagamento": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compositor": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}
