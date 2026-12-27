@@ -44,4 +44,4 @@ Selecione os commits completos de todos os componentes e do mapa. Para os servi�
 
 O contrato avaliado já está vinculado ao [lock da coleção Postman](../postman/contract-lock.json). Para fechar a entrega, publique a documentação conforme a REQ-11-10 e revise o vínculo se a versão final selecionada mudar. Se a versão de entrega mudar, gere outro candidato e repita a conferência. A preparação deste pacote não publica Pages, tag, release ou PR.
 
-O [site Swagger UI](../docs-site/README.md) está preparado para consulta estática desse candidato, com workflow manual de Pages. A publicação e o vínculo nas notas da release ainda precisam de aceite público.
+O [site Swagger UI](../docs-site/README.md) está preparado para consulta estática desse candidato, com workflow manual de Pages. A página já foi publicada e conferida; o vínculo nas notas da release final continua pendente.

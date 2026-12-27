@@ -1,0 +1,806 @@
+{
+  "scope": "Pre-audit of candidate and proposed README corrections; not final release acceptance",
+  "version": "fase4-2026-12-27-rc1",
+  "infrastructureRevision": "0f52191e1b588bad1dd8178ad263c22d4039bada",
+  "services": [
+    {
+      "component": "atendimento",
+      "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+      "candidateRevision": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677",
+      "documentationBranch": "fix/req-11-11-vinculos-documentacao-entrega",
+      "documentationCommit": "a4a698582bb463e25b9f82aac6b15717b2c2b9b3",
+      "fixedMissingCommitReferences": 5,
+      "requiredSections": [
+        "Responsabilidade",
+        "Arquitetura e integrações",
+        "Como executar localmente",
+        "Contratos da API",
+        "Build e deploy",
+        "Testes e evidências"
+      ],
+      "requiredArtifacts": [
+        "README.md",
+        "GerenciamentoMecanicaAtendimento.slnx",
+        "Dockerfile",
+        "coverage.config.xml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/destroy.yml"
+      ],
+      "linksChecked": [
+        "sql/Init.sql",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/README.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/topologia.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/integracoes.md",
+        "src/GerenciamentoMecanicaAtendimento/Infrastructure/Authentication/WorkloadAuthorization.cs",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/saga.md",
+        "src/GerenciamentoMecanicaAtendimento/Application/CustomerService.cs",
+        "sql/GrantApplicationAccess.sql",
+        "contracts/http/v1/attendance.openapi.yaml",
+        "src/GerenciamentoMecanicaAtendimento/PublicOpenApi.cs",
+        "Dockerfile",
+        "deploy/kubernetes/base/deployment.yaml",
+        "deploy/kubernetes/base",
+        "deploy/kubernetes/overlays/hom",
+        "deploy/kubernetes/overlays/prd",
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/destroy.yml",
+        "deploy/DESTROY.md",
+        "sql/VerifyReadiness.sql",
+        "coverage.config.xml",
+        "docs/evidencias/req-11-02-verificacao-local.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/tree/0f52191e1b588bad1dd8178ad263c22d4039bada/postman",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/documentacao/README.md",
+        "docs/observabilidade.md",
+        "docs/evidencias/req-10-02.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/documentacao/checklist-artefatos.md"
+      ],
+      "sourceFilesChangedSinceHom": [],
+      "allFilesChangedSinceHom": [
+        ".github/workflows/destroy.yml",
+        "README.md"
+      ],
+      "historicalEvidence": [
+        {
+          "component": "atendimento",
+          "runtimeRevision": "2126c479490f61157fe8059fb73caab8d7458ae9",
+          "testedRevision": "aead82578b59d87349147e787274c4430eb33b89",
+          "imageDigest": "sha256:9273d733d90df0ea372bc0af75549289fb55cf9f4cb14928b33f9161cddfe0c3",
+          "deploymentRevision": "1",
+          "run": 50827176135,
+          "attempt": 1,
+          "artifact": 17449710501,
+          "ciRunUrl": "https://github.com/pknfelps/GerenciamentoMecanicaAtendimento/actions/runs/50669461103/attempts/1",
+          "coverage": {
+            "covered": 1172,
+            "valid": 1288,
+            "percent": 90.99,
+            "artifact_id": 17383103909,
+            "metric": "official Cobertura"
+          },
+          "historicalOnly": true
+        }
+      ],
+      "releases": [],
+      "checklist": {
+        "A01": "passed-local-documents",
+        "A02": "passed-local-documents",
+        "A03": "passed-local-documents",
+        "A04": "passed-local-documents",
+        "A05": "passed-local-documents",
+        "A06": "passed-local-documents",
+        "A07": "passed-local-documents",
+        "A08": "pending-release-or-runtime-evidence",
+        "A09": "passed-local-documents",
+        "A10": "passed-local-documents",
+        "A11": "pending-release-or-runtime-evidence",
+        "A12": "pending-release-or-runtime-evidence",
+        "A13": "pending-release-or-runtime-evidence",
+        "A14": "pending-release-or-runtime-evidence",
+        "A15": "passed-local-documents"
+      }
+    },
+    {
+      "component": "os",
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "candidateRevision": "f1ee11497a6dd1af316688764cbf14aefcf2a52f",
+      "documentationBranch": "fix/req-11-11-vinculos-documentacao-entrega",
+      "documentationCommit": "9366bf5f1905a67f2ee8edfb7e4fa38be3a42717",
+      "fixedMissingCommitReferences": 8,
+      "requiredSections": [
+        "Responsabilidade",
+        "Arquitetura e integrações",
+        "Como executar localmente",
+        "Contratos da API",
+        "Build e deploy",
+        "Testes e evidências"
+      ],
+      "requiredArtifacts": [
+        "README.md",
+        "GerenciamentoMecanicaOS.slnx",
+        "Dockerfile",
+        "coverage.config.xml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/destroy.yml",
+        "Dockerfile.compositor",
+        ".github/workflows/deploy-compositor.yml",
+        ".github/workflows/destroy-compositor.yml",
+        "deploy/kubernetes/compositor"
+      ],
+      "linksChecked": [
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/README.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/topologia.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/integracoes.md",
+        "sql/Init.sql",
+        "sql/GrantApplicationAccess.sql",
+        "contracts/http/v1/orders.openapi.yaml",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/saga.md",
+        "contracts/sqs/README.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/operations/saga-recovery.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/local/saga/README.md",
+        "tests/GerenciamentoMecanicaOS.Tests/SagaInboxTransport.cs",
+        "tests/GerenciamentoMecanicaOS.Tests/OutboxPublisherTests.cs",
+        "terraform/sqs.tf",
+        "contracts/http/v1/orders.openapi.yaml",
+        "GerenciamentoMecanicaOS.slnx",
+        "contracts/sqs/README.md",
+        "Dockerfile",
+        "deploy/kubernetes/base",
+        "deploy/kubernetes/overlays/hom",
+        "deploy/kubernetes/overlays/prd",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/destroy.yml",
+        "Dockerfile.compositor",
+        "deploy/kubernetes/compositor/base",
+        "deploy/kubernetes/compositor/overlays/hom",
+        "deploy/kubernetes/compositor/overlays/prd",
+        ".github/workflows/deploy-compositor.yml",
+        ".github/workflows/destroy-compositor.yml",
+        ".github/workflows/ci.yml",
+        "deploy/DESTROY.md",
+        "coverage.config.xml",
+        "coverage.sonar.config.xml",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/operations/saga-recovery.md",
+        "docs/evidencias/req-11-03-verificacao-local.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/tree/0f52191e1b588bad1dd8178ad263c22d4039bada/postman",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/documentacao/README.md",
+        "docs/observabilidade.md",
+        "docs/evidencias/req-10-02.md",
+        "docs/observabilidade.md#contexto-durável-e-publicação-sqs--req-10-03",
+        "docs/evidencias/req-10-03.md",
+        "docs/observabilidade-etapas.md",
+        "docs/evidencias/req-10-05.md",
+        "docs/observabilidade-falhas.md",
+        "docs/evidencias/req-10-07.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/documentacao/checklist-artefatos.md"
+      ],
+      "sourceFilesChangedSinceHom": [
+        "src/GerenciamentoMecanicaOS.Compositor/GerenciamentoMecanicaOS.Compositor.csproj",
+        "src/GerenciamentoMecanicaOS/GerenciamentoMecanicaOS.csproj",
+        "src/GerenciamentoMecanicaOS/Infrastructure/Messaging/OrderInboxHandler.cs",
+        "src/GerenciamentoMecanicaOS/Infrastructure/Messaging/SqsInbox.cs",
+        "src/Shared/InboxTelemetry.cs",
+        "src/Shared/MessagingTraceSanitizer.cs",
+        "src/Shared/ServiceTelemetry.cs"
+      ],
+      "allFilesChangedSinceHom": [
+        ".github/workflows/destroy-compositor.yml",
+        ".github/workflows/destroy.yml",
+        "README.md",
+        "src/GerenciamentoMecanicaOS.Compositor/GerenciamentoMecanicaOS.Compositor.csproj",
+        "src/GerenciamentoMecanicaOS/GerenciamentoMecanicaOS.csproj",
+        "src/GerenciamentoMecanicaOS/Infrastructure/Messaging/OrderInboxHandler.cs",
+        "src/GerenciamentoMecanicaOS/Infrastructure/Messaging/SqsInbox.cs",
+        "src/Shared/InboxTelemetry.cs",
+        "src/Shared/MessagingTraceSanitizer.cs",
+        "src/Shared/ServiceTelemetry.cs",
+        "tests/GerenciamentoMecanicaOS.Tests/GerenciamentoMecanicaOS.Tests.csproj",
+        "tests/GerenciamentoMecanicaOS.Tests/InboxConsumerTraceTests.cs",
+        "tests/Shared/InboxTelemetryTests.cs",
+        "tests/Shared/ServiceTelemetryTests.cs"
+      ],
+      "historicalEvidence": [
+        {
+          "component": "os",
+          "runtimeRevision": "fa754d53c602e3018ca93c73b524b83e0cc3c108",
+          "testedRevision": "48ed6d3a325c6d02ddd794edd4aea97b5f2cdb76",
+          "imageDigest": "sha256:6d26304a98a58eaa642ceb0e1983846ff68bf7d6747af3f5a60685bf2eeed09e",
+          "deploymentRevision": "1",
+          "run": 50826921951,
+          "attempt": 1,
+          "artifact": 17448523618,
+          "ciRunUrl": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/50666649238/attempts/1",
+          "coverage": {
+            "covered": 1617,
+            "valid": 1828,
+            "percent": 88.46,
+            "artifact_id": 17381809832,
+            "metric": "official Cobertura"
+          },
+          "historicalOnly": true
+        },
+        {
+          "component": "compositor",
+          "runtimeRevision": "fa754d53c602e3018ca93c73b524b83e0cc3c108",
+          "testedRevision": "48ed6d3a325c6d02ddd794edd4aea97b5f2cdb76",
+          "imageDigest": "sha256:f88e61a511c91a950a24abb1ed324f1bd1a81b5fbafbfb40b524629ac855a1ad",
+          "deploymentRevision": "1",
+          "run": 50836637445,
+          "attempt": 1,
+          "artifact": 17451474528,
+          "ciRunUrl": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/50666649238/attempts/1",
+          "coverage": {
+            "covered": 703,
+            "valid": 802,
+            "percent": 87.66,
+            "artifact_id": 17381809832,
+            "metric": "supplemental Visual Studio converted to Cobertura with dotnet-coverage 18.8.0; OS official totals reproduced"
+          },
+          "historicalOnly": true
+        }
+      ],
+      "releases": [],
+      "checklist": {
+        "A01": "passed-local-documents",
+        "A02": "passed-local-documents",
+        "A03": "passed-local-documents",
+        "A04": "passed-local-documents",
+        "A05": "passed-local-documents",
+        "A06": "passed-local-documents",
+        "A07": "passed-local-documents",
+        "A08": "pending-release-or-runtime-evidence",
+        "A09": "passed-local-documents",
+        "A10": "passed-local-documents",
+        "A11": "pending-release-or-runtime-evidence",
+        "A12": "pending-release-or-runtime-evidence",
+        "A13": "pending-release-or-runtime-evidence",
+        "A14": "pending-release-or-runtime-evidence",
+        "A15": "passed-local-documents"
+      }
+    },
+    {
+      "component": "catalogo-estoque",
+      "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+      "candidateRevision": "24ce1a52357a6b492e74c26da6eb41f2c9377714",
+      "documentationBranch": "fix/req-11-11-vinculos-documentacao-entrega",
+      "documentationCommit": "51d2d478d370c65c98a65ed8974b5788dda8626c",
+      "fixedMissingCommitReferences": 7,
+      "requiredSections": [
+        "Responsabilidade",
+        "Arquitetura e integrações",
+        "Como executar localmente",
+        "Contratos da API",
+        "Build e deploy",
+        "Testes e evidências"
+      ],
+      "requiredArtifacts": [
+        "README.md",
+        "GerenciamentoMecanicaCatalogoEstoque.slnx",
+        "Dockerfile",
+        "coverage.config.xml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/destroy.yml"
+      ],
+      "linksChecked": [
+        "sql/Init.sql",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/README.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/topologia.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/integracoes.md",
+        "src/GerenciamentoMecanicaCatalogoEstoque/Infrastructure/Authentication/WorkloadAuthorization.cs",
+        "sql/GrantApplicationAccess.sql",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/saga.md",
+        "contracts/sqs/README.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/operations/saga-recovery.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/local/saga/README.md",
+        "tests/GerenciamentoMecanicaCatalogoEstoque.Tests/SagaInboxTransport.cs",
+        "tests/GerenciamentoMecanicaCatalogoEstoque.Tests/OutboxPublisherTests.cs",
+        "terraform/sqs.tf",
+        "contracts/http/v1/reservations.openapi.yaml",
+        "contracts/sqs/README.md",
+        "src/GerenciamentoMecanicaCatalogoEstoque/PublicOpenApi.cs",
+        "Dockerfile",
+        "deploy/kubernetes/base/deployment.yaml",
+        "deploy/kubernetes/base",
+        "deploy/kubernetes/overlays/hom",
+        "deploy/kubernetes/overlays/prd",
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/destroy.yml",
+        "deploy/DESTROY.md",
+        "sql/VerifyReadiness.sql",
+        "coverage.config.xml",
+        "docs/evidencias/req-11-04-verificacao-local.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/tree/0f52191e1b588bad1dd8178ad263c22d4039bada/postman",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/documentacao/README.md",
+        "docs/observabilidade.md",
+        "docs/evidencias/req-10-02.md",
+        "docs/observabilidade.md#contexto-durável-e-publicação-sqs--req-10-03",
+        "docs/evidencias/req-10-03.md",
+        "docs/observabilidade-falhas.md",
+        "docs/evidencias/req-10-07.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/documentacao/checklist-artefatos.md"
+      ],
+      "sourceFilesChangedSinceHom": [
+        "src/GerenciamentoMecanicaCatalogoEstoque/GerenciamentoMecanicaCatalogoEstoque.csproj",
+        "src/GerenciamentoMecanicaCatalogoEstoque/Infrastructure/Messaging/ReservationInboxHandler.cs",
+        "src/GerenciamentoMecanicaCatalogoEstoque/Infrastructure/Messaging/SqsInbox.cs",
+        "src/Shared/InboxTelemetry.cs",
+        "src/Shared/MessagingTraceSanitizer.cs",
+        "src/Shared/ServiceTelemetry.cs"
+      ],
+      "allFilesChangedSinceHom": [
+        ".github/workflows/destroy.yml",
+        "README.md",
+        "src/GerenciamentoMecanicaCatalogoEstoque/GerenciamentoMecanicaCatalogoEstoque.csproj",
+        "src/GerenciamentoMecanicaCatalogoEstoque/Infrastructure/Messaging/ReservationInboxHandler.cs",
+        "src/GerenciamentoMecanicaCatalogoEstoque/Infrastructure/Messaging/SqsInbox.cs",
+        "src/Shared/InboxTelemetry.cs",
+        "src/Shared/MessagingTraceSanitizer.cs",
+        "src/Shared/ServiceTelemetry.cs",
+        "tests/GerenciamentoMecanicaCatalogoEstoque.Tests/GerenciamentoMecanicaCatalogoEstoque.Tests.csproj",
+        "tests/GerenciamentoMecanicaCatalogoEstoque.Tests/InboxConsumerTraceTests.cs",
+        "tests/Shared/InboxTelemetryTests.cs",
+        "tests/Shared/ServiceTelemetryTests.cs"
+      ],
+      "historicalEvidence": [
+        {
+          "component": "catalogo-estoque",
+          "runtimeRevision": "690f8de3b24b9b06afe0aaf029980a97ae2dcdbf",
+          "testedRevision": "626667519b61ec975f00b46861cd2a2b0923bbc0",
+          "imageDigest": "sha256:6927dcd981669f7b6c930b8ae943435a80a09196b1aa0a647bd2062854a76108",
+          "deploymentRevision": "1",
+          "run": 50827210066,
+          "attempt": 1,
+          "artifact": 17449053769,
+          "ciRunUrl": "https://github.com/pknfelps/GerenciamentoMecanicaCatalogoEstoque/actions/runs/50669459590/attempts/1",
+          "coverage": {
+            "covered": 1588,
+            "valid": 1850,
+            "percent": 85.84,
+            "artifact_id": 17384005023,
+            "metric": "official Cobertura"
+          },
+          "historicalOnly": true
+        }
+      ],
+      "releases": [],
+      "checklist": {
+        "A01": "passed-local-documents",
+        "A02": "passed-local-documents",
+        "A03": "passed-local-documents",
+        "A04": "passed-local-documents",
+        "A05": "passed-local-documents",
+        "A06": "passed-local-documents",
+        "A07": "passed-local-documents",
+        "A08": "pending-release-or-runtime-evidence",
+        "A09": "passed-local-documents",
+        "A10": "passed-local-documents",
+        "A11": "pending-release-or-runtime-evidence",
+        "A12": "pending-release-or-runtime-evidence",
+        "A13": "pending-release-or-runtime-evidence",
+        "A14": "pending-release-or-runtime-evidence",
+        "A15": "passed-local-documents"
+      }
+    },
+    {
+      "component": "pagamento",
+      "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+      "candidateRevision": "b603ad0702626e8c7891b85c3bd7c77e28d5f762",
+      "documentationBranch": "fix/req-11-11-vinculos-documentacao-entrega",
+      "documentationCommit": "b3cf03faa0901d79578aeab8e80bc7b605736710",
+      "fixedMissingCommitReferences": 8,
+      "requiredSections": [
+        "Responsabilidade",
+        "Arquitetura e integrações",
+        "Como executar localmente",
+        "Contratos da API",
+        "Build e deploy",
+        "Testes e evidências"
+      ],
+      "requiredArtifacts": [
+        "README.md",
+        "GerenciamentoMecanicaPagamento.slnx",
+        "Dockerfile",
+        "coverage.config.xml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/destroy.yml"
+      ],
+      "linksChecked": [
+        "terraform/dynamodb.tf",
+        "terraform/sqs.tf",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/README.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/topologia.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/integracoes.md",
+        "src/GerenciamentoMecanicaPagamento/Infrastructure/OrderCustomerHttpAccess.cs",
+        "terraform/dynamodb.tf",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/arquitetura/saga.md",
+        "contracts/sqs/README.md",
+        "src/GerenciamentoMecanicaPagamento/Infrastructure/MercadoPagoOrdersClient.cs",
+        "tests/GerenciamentoMecanicaPagamento.Tests/LocalVerification/verify.py",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/tests/bdd/README.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/local/saga/README.md",
+        "tests/GerenciamentoMecanicaPagamento.Tests/SagaInboxTransport.cs",
+        "tests/GerenciamentoMecanicaPagamento.Tests/DynamoDbOutboxTests.cs",
+        "contracts/http/v1/quote-decisions.openapi.yaml",
+        "contracts/http/v1/payment-details.openapi.yaml",
+        "contracts/http/v1/mercado-pago-webhook.openapi.yaml",
+        "contracts/sqs/README.md",
+        "src/GerenciamentoMecanicaPagamento/PublicOpenApi.cs",
+        "Dockerfile",
+        "deploy/kubernetes/base/deployment.yaml",
+        "deploy/kubernetes/base",
+        "deploy/kubernetes/overlays/hom",
+        "deploy/kubernetes/overlays/prd",
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/destroy.yml",
+        "deploy/DESTROY.md",
+        "tests/GerenciamentoMecanicaPagamento.Tests/GerenciamentoMecanicaPagamento.Tests.csproj",
+        "coverage.config.xml",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/operations/saga-recovery.md",
+        "docs/evidencias/req-11-05-verificacao-local.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/tree/0f52191e1b588bad1dd8178ad263c22d4039bada/postman",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/documentacao/README.md",
+        "docs/observabilidade.md",
+        "docs/evidencias/req-10-02.md",
+        "docs/observabilidade.md#contexto-durável-e-publicação-sqs--req-10-03",
+        "docs/evidencias/req-10-03.md",
+        "docs/observabilidade-espera-orcamento.md",
+        "docs/evidencias/req-10-06.md",
+        "docs/observabilidade-falhas.md",
+        "docs/evidencias/req-10-07.md",
+        "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/0f52191e1b588bad1dd8178ad263c22d4039bada/docs/documentacao/checklist-artefatos.md"
+      ],
+      "sourceFilesChangedSinceHom": [
+        "src/GerenciamentoMecanicaPagamento/GerenciamentoMecanicaPagamento.csproj",
+        "src/GerenciamentoMecanicaPagamento/Infrastructure/Messaging/PaymentInboxHandler.cs",
+        "src/GerenciamentoMecanicaPagamento/Infrastructure/Messaging/SqsInbox.cs",
+        "src/Shared/InboxTelemetry.cs",
+        "src/Shared/MessagingTraceSanitizer.cs",
+        "src/Shared/ServiceTelemetry.cs"
+      ],
+      "allFilesChangedSinceHom": [
+        ".github/workflows/destroy.yml",
+        "README.md",
+        "src/GerenciamentoMecanicaPagamento/GerenciamentoMecanicaPagamento.csproj",
+        "src/GerenciamentoMecanicaPagamento/Infrastructure/Messaging/PaymentInboxHandler.cs",
+        "src/GerenciamentoMecanicaPagamento/Infrastructure/Messaging/SqsInbox.cs",
+        "src/Shared/InboxTelemetry.cs",
+        "src/Shared/MessagingTraceSanitizer.cs",
+        "src/Shared/ServiceTelemetry.cs",
+        "tests/GerenciamentoMecanicaPagamento.Tests/GerenciamentoMecanicaPagamento.Tests.csproj",
+        "tests/GerenciamentoMecanicaPagamento.Tests/InboxConsumerTraceTests.cs",
+        "tests/Shared/InboxTelemetryTests.cs",
+        "tests/Shared/ServiceTelemetryTests.cs"
+      ],
+      "historicalEvidence": [
+        {
+          "component": "pagamento",
+          "runtimeRevision": "254e5f1c526fd2a995ed7a867e4dc094ef58802c",
+          "testedRevision": "2bf36ec8c731fc02988686efb41af1425ea6374b",
+          "imageDigest": "sha256:85a4f725a2dba99b6ccb381dcb6a335b1b3dc32fa87e7845751713e7ec07db36",
+          "deploymentRevision": "1",
+          "run": 50836215575,
+          "attempt": 1,
+          "artifact": 17452667060,
+          "ciRunUrl": "https://github.com/pknfelps/GerenciamentoMecanicaPagamento/actions/runs/50695818815/attempts/1",
+          "coverage": {
+            "covered": 3143,
+            "valid": 3633,
+            "percent": 86.51,
+            "artifact_id": 17394745473,
+            "metric": "official Cobertura"
+          },
+          "historicalOnly": true
+        }
+      ],
+      "releases": [],
+      "checklist": {
+        "A01": "passed-local-documents",
+        "A02": "passed-local-documents",
+        "A03": "passed-local-documents",
+        "A04": "passed-local-documents",
+        "A05": "passed-local-documents",
+        "A06": "passed-local-documents",
+        "A07": "passed-local-documents",
+        "A08": "pending-release-or-runtime-evidence",
+        "A09": "passed-local-documents",
+        "A10": "passed-local-documents",
+        "A11": "pending-release-or-runtime-evidence",
+        "A12": "pending-release-or-runtime-evidence",
+        "A13": "pending-release-or-runtime-evidence",
+        "A14": "pending-release-or-runtime-evidence",
+        "A15": "passed-local-documents"
+      }
+    }
+  ],
+  "historicalPackagesRechecked": [
+    {
+      "repository": "Atendimento",
+      "run": 50669461103,
+      "artifact": 17383855552,
+      "sha256": "sha256:d8dd3244089c6ab954c82022c73dbd3a6dff67f886a83afe1571e5a334b8ded8",
+      "expiresAt": "2027-03-20T19:26:13Z",
+      "expired": false,
+      "contracts": [
+        {
+          "component": "atendimento",
+          "equalsCandidateJson": true
+        }
+      ]
+    },
+    {
+      "repository": "Atendimento",
+      "run": 50669461103,
+      "artifact": 17383103909,
+      "sha256": "sha256:e267040a87bab391bbe1d7738505ccabace8083d05c02dbe2b7327665736f970",
+      "expiresAt": "2027-03-20T19:26:13Z",
+      "expired": false,
+      "coverage": {
+        "covered": 1172,
+        "valid": 1288,
+        "percent": 90.99
+      },
+      "testResults": [
+        {
+          "file": "test-results/_runnervmdxvd2_2026-12-20_19_26_55_net10.0.trx",
+          "counts": {
+            "total": 190,
+            "executed": 190,
+            "passed": 190,
+            "failed": 0,
+            "error": 0,
+            "timeout": 0,
+            "aborted": 0,
+            "inconclusive": 0,
+            "passedButRunAborted": 0,
+            "notRunnable": 0,
+            "notExecuted": 0,
+            "disconnected": 0,
+            "warning": 0,
+            "completed": 0,
+            "inProgress": 0,
+            "pending": 0
+          }
+        }
+      ]
+    },
+    {
+      "repository": "OS",
+      "run": 50666649238,
+      "artifact": 17382700745,
+      "sha256": "sha256:13876e11a37311d5b42d5f7775ea3aaa29f2a897c86c0a395ea33866480cf34d",
+      "expiresAt": "2027-03-20T19:00:25Z",
+      "expired": false,
+      "contracts": [
+        {
+          "component": "compositor",
+          "equalsCandidateJson": true
+        },
+        {
+          "component": "os",
+          "equalsCandidateJson": true
+        }
+      ]
+    },
+    {
+      "repository": "OS",
+      "run": 50666649238,
+      "artifact": 17381809832,
+      "sha256": "sha256:c2cc5980e4f21792cebf1c021a74d843d394932306abea168dc58aa7d5d05688",
+      "expiresAt": "2027-03-20T19:00:25Z",
+      "expired": false,
+      "coverage": {
+        "covered": 1617,
+        "valid": 1828,
+        "percent": 88.46
+      },
+      "testResults": [
+        {
+          "file": "test-results/_ip-10-0-131-226_2026-12-20_19_02_11_net10.0.trx",
+          "counts": {
+            "total": 65,
+            "executed": 65,
+            "passed": 65,
+            "failed": 0,
+            "error": 0,
+            "timeout": 0,
+            "aborted": 0,
+            "inconclusive": 0,
+            "passedButRunAborted": 0,
+            "notRunnable": 0,
+            "notExecuted": 0,
+            "disconnected": 0,
+            "warning": 0,
+            "completed": 0,
+            "inProgress": 0,
+            "pending": 0
+          }
+        },
+        {
+          "file": "test-results/_ip-10-0-131-226_2026-12-20_19_02_11_net10.0[1].trx",
+          "counts": {
+            "total": 159,
+            "executed": 159,
+            "passed": 159,
+            "failed": 0,
+            "error": 0,
+            "timeout": 0,
+            "aborted": 0,
+            "inconclusive": 0,
+            "passedButRunAborted": 0,
+            "notRunnable": 0,
+            "notExecuted": 0,
+            "disconnected": 0,
+            "warning": 0,
+            "completed": 0,
+            "inProgress": 0,
+            "pending": 0
+          }
+        }
+      ]
+    },
+    {
+      "repository": "CatalogoEstoque",
+      "run": 50669459590,
+      "artifact": 17384005023,
+      "sha256": "sha256:569ac4454d9733c235a122bd5fab9601ef80c10ffb9f70199e76a2aca1acc731",
+      "expiresAt": "2027-03-20T19:26:13Z",
+      "expired": false,
+      "coverage": {
+        "covered": 1588,
+        "valid": 1850,
+        "percent": 85.84
+      },
+      "testResults": [
+        {
+          "file": "test-results/_ip-10-0-128-112_2026-12-20_19_27_47_net10.0.trx",
+          "counts": {
+            "total": 137,
+            "executed": 137,
+            "passed": 137,
+            "failed": 0,
+            "error": 0,
+            "timeout": 0,
+            "aborted": 0,
+            "inconclusive": 0,
+            "passedButRunAborted": 0,
+            "notRunnable": 0,
+            "notExecuted": 0,
+            "disconnected": 0,
+            "warning": 0,
+            "completed": 0,
+            "inProgress": 0,
+            "pending": 0
+          }
+        }
+      ]
+    },
+    {
+      "repository": "CatalogoEstoque",
+      "run": 50669459590,
+      "artifact": 17382609214,
+      "sha256": "sha256:e078ee76da6a70e84e778f72fc8d792bbd0546df685922a01194efa4ed6153fd",
+      "expiresAt": "2027-03-20T19:26:13Z",
+      "expired": false,
+      "contracts": [
+        {
+          "component": "catalogo-estoque",
+          "equalsCandidateJson": true
+        }
+      ]
+    },
+    {
+      "repository": "Pagamento",
+      "run": 50695818815,
+      "artifact": 17394745473,
+      "sha256": "sha256:cf144d987dd0c2ed944e995b4a77807bde5823aae63ce41277d63ec91a7227bb",
+      "expiresAt": "2027-03-20T23:38:21Z",
+      "expired": false,
+      "coverage": {
+        "covered": 3143,
+        "valid": 3633,
+        "percent": 86.51
+      },
+      "testResults": [
+        {
+          "file": "test-results/_runnervmdxvd2_2026-12-20_23_40_14_net10.0.trx",
+          "counts": {
+            "total": 318,
+            "executed": 318,
+            "passed": 318,
+            "failed": 0,
+            "error": 0,
+            "timeout": 0,
+            "aborted": 0,
+            "inconclusive": 0,
+            "passedButRunAborted": 0,
+            "notRunnable": 0,
+            "notExecuted": 0,
+            "disconnected": 0,
+            "warning": 0,
+            "completed": 0,
+            "inProgress": 0,
+            "pending": 0
+          }
+        }
+      ]
+    },
+    {
+      "repository": "Pagamento",
+      "run": 50695818815,
+      "artifact": 17393862633,
+      "sha256": "sha256:b7c697c94476e946784e258d552aa8a21c62112c75898f575eef334318064ec9",
+      "expiresAt": "2027-03-20T23:38:21Z",
+      "expired": false,
+      "contracts": [
+        {
+          "component": "pagamento",
+          "equalsCandidateJson": true
+        }
+      ]
+    }
+  ],
+  "publicSwagger": {
+    "url": "https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/",
+    "version": "fase4-2026-12-27-rc1",
+    "operations": 43,
+    "sha256": "be7485f70b19c6f82fe53223e6e23b970efccbb469a16b550e70caca6c2c0bd3",
+    "sourceRevision": "0f52191e1b588bad1dd8178ad263c22d4039bada",
+    "successfulWorkflowRun": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52129374977",
+    "readonlyMode": "passed"
+  },
+  "postmanContractMatchesPublishedSwagger": true,
+  "summary": {
+    "cells": 60,
+    "passedLocally": 40,
+    "pending": 20,
+    "fixed404References": 28,
+    "linksChecked": 153,
+    "historicalZipPackagesRehashed": 8,
+    "currentReleaseAcceptance": "pending"
+  },
+  "limitations": [
+    "README corrections not published in this task",
+    "No service releases found by API",
+    "Historical coverage/deploy are not acceptance of current commits",
+    "No application test suite rerun or live deployment"
+  ],
+  "pendingReqs": [
+    "REQ-06-08",
+    "REQ-08-12",
+    "REQ-11-10 release notes",
+    "REQ-11-02..05 final release links"
+  ],
+  "observedAtUtc": "2026-12-27T16:16:54.677368+00:00",
+  "sqsContracts": {
+    "schemas": 13,
+    "examples": 13,
+    "result": "passed",
+    "unchangedFromPublishedIndex": true
+  },
+  "postmanValidation": {
+    "contractLockTests": 15,
+    "requests": 61,
+    "assertions": 129,
+    "negativeCases": 9,
+    "result": "passed-loopback-only"
+  },
+  "swaggerValidation": {
+    "tests": 6,
+    "failed": 0,
+    "skipped": 0,
+    "result": "passed"
+  },
+  "publicReleasesByRepository": {
+    "pknfelps/GerenciamentoMecanicaAtendimento": [],
+    "pknfelps/GerenciamentoMecanicaOS": [],
+    "pknfelps/GerenciamentoMecanicaCatalogoEstoque": [],
+    "pknfelps/GerenciamentoMecanicaPagamento": []
+  },
+  "infrastructureRelease": null
+}

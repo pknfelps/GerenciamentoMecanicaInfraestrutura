@@ -2,7 +2,7 @@
 
 Referência estática de consulta para o candidato **fase4-2026-12-27-rc1**, com as 43 operações do [OpenAPI externo](../contracts/release-candidate/openapi.json). O site identifica o estado de candidato, conserva o contrato original e seu checksum e apresenta links para as seis revisões de origem e para a coleção Postman.
 
-URL padrão prevista após publicar: [pknfelps.github.io/GerenciamentoMecanicaInfraestrutura](https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/). **A publicação e a conferência dessa URL ainda estão pendentes.** O endereço efetivo será informado pelo workflow; um domínio personalizado pode alterá-lo.
+Publicado e conferido em 27/12/2026: [pknfelps.github.io/GerenciamentoMecanicaInfraestrutura](https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/), candidato fase4-2026-12-27-rc1 com 43 operações e execução desabilitada. [Execução aprovada](https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52129374977). O vínculo nas notas da release final continua pendente.
 
 ## Modo de consulta
 
