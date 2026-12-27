@@ -39,7 +39,7 @@ python -m venv artifacts/collector/venv
 & ./artifacts/collector/venv/Scripts/python.exe -m unittest discover -s operations -p test_observability_collector.py -v
 ```
 
-Em Linux/macOS, use `artifacts/collector/venv/bin/python`. A suíte falha se Docker/kubectl/dependências não estiverem disponíveis; não ignora testes por infraestrutura ausente. Para regressão das ferramentas operacionais, execute `-m unittest discover -s operations -p 'test_*.py' -v` com o mesmo Python.
+Em Linux/macOS, use `artifacts/collector/venv/bin/python`. A suíte falha se Docker/kubectl/dependências não estiverem disponíveis; não ignora testes por infraestrutura ausente. Para regressão das ferramentas operacionais, execute `-m unittest discover -s operations -p 'test_*.py' -v` com o mesmo Python e **OpenSSL 3 no PATH**, necessário aos testes de TLS. No Windows, o [guia SQS](sqs.md#reprodução-das-validações-locais-aprovadas) mostra o uso do binário nativo do Git apenas no processo.
 
 Os testes renderizam ambos os overlays e usam o comando `validate` da imagem real com rede desabilitada. Apenas a referência do segredo e os insumos de autenticação/CA Kubernetes são substituídos por fixtures locais; não se testa Pod Identity ou acesso real ao Secrets Manager nessa etapa.
 
@@ -97,3 +97,9 @@ SINCE 30 minutes ago
 Registrar a resposta positiva com `hom` e `mecanica-hom-eks`, timestamp UTC, identificador da amostra e SHA/digest implantados. Não registrar cabeçalhos/chaves. Se não houver amostra, conferir rejeições no ACK e erros de exportação/credencial/egresso; não interpretar a probe de saúde como sucesso no destino nem marcar o critério como concluído. A instrumentação real dos cinco emissores e os testes de seu caminho de rede seguem na REQ-10-02.
 
 Referências da versão usada: [Kubernetes Attributes Processor](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.161.0/processor/k8sattributesprocessor/README.md), [Resource Processor](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.161.0/processor/resourceprocessor/README.md) e [OTLP HTTP Exporter](https://github.com/open-telemetry/opentelemetry-collector/blob/v0.161.0/exporter/otlphttpexporter/README.md).
+
+## Indicadores nativos de SQS e DLQ — REQ-10-08
+
+A configuração inclui idade aproximada das oito filas e mensagens visíveis nas quatro DLQs, com estatística Maximum, identificação por QueueName e ambiente. O [contrato de coleta e consultas NRQL](sqs.md) descreve unidades, atraso de dez minutos, interpretação e os roteiros recomendados de teste local e aceite em Hom.
+
+Após autorização para executar as validações, os **5 testes do Collector** e os **85 testes da suíte operacional completa** passaram, sem falhos ou ignorados. A suíte operacional inclui o Collector. [Resultados e limites](../../docs/evidencias/req-10-08-sqs.md). O aceite de coleta real/ingestão permanece pendente do próximo Hom.
