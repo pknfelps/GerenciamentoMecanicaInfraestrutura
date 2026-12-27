@@ -1,0 +1,123 @@
+{
+  "candidate": "fase4-2026-12-27-rc1",
+  "status": "candidate",
+  "contractLockTests": {
+    "passed": 15,
+    "failed": 0,
+    "skipped": 0
+  },
+  "nativeLint": {
+    "cli": "1.102.0",
+    "scanned": 61,
+    "errors": 0,
+    "warnings": 0
+  },
+  "structure": {
+    "result": "passed",
+    "canonical_format": "YAML v3",
+    "requests": 61,
+    "folders": [
+      "00 Preparacao manual",
+      "01 Aprovacao pagamento e entrega",
+      "02 Recusa definitiva",
+      "03 Pedido de alteracao"
+    ],
+    "request_bodies": 16,
+    "contract_status": "candidate",
+    "contract_sha256": "be7485f70b19c6f82fe53223e6e23b970efccbb469a16b550e70caca6c2c0bd3",
+    "route_map_sha256": "ddc92813f168f05f0e98d7153b11b1bbe7d40503a56f1fc28f75db0d9beddc6d",
+    "schema_sha256": "e249c68aac8075af23abecf77788d68a508d194dc3c6698095868c8eb71ef9da",
+    "release_status": "candidate",
+    "release_version": "fase4-2026-12-27-rc1",
+    "release_revision": "7cc6961cda049f901e2be4d00905548561ceeed8",
+    "historical_hom": "accepted-historical",
+    "hom_execution": "not-executed-by-local-validation"
+  },
+  "scripts": {
+    "target": "loopback-mock-only",
+    "scenarios": [
+      {
+        "name": "01 Aprovacao pagamento e entrega",
+        "requests": 26,
+        "assertions": 46,
+        "result": "passed"
+      },
+      {
+        "name": "02 Recusa definitiva",
+        "requests": 16,
+        "assertions": 29,
+        "result": "passed"
+      },
+      {
+        "name": "03 Pedido de alteracao",
+        "requests": 22,
+        "assertions": 40,
+        "result": "passed"
+      }
+    ],
+    "negative_cases": [
+      {
+        "fault": "wrong-total",
+        "result": "expected-rejection-confirmed"
+      },
+      {
+        "fault": "wrong-order",
+        "result": "expected-rejection-confirmed"
+      },
+      {
+        "fault": "wrong-location",
+        "result": "expected-rejection-confirmed"
+      },
+      {
+        "fault": "status-timeout",
+        "result": "expected-rejection-confirmed"
+      },
+      {
+        "fault": "payment-timeout",
+        "result": "expected-rejection-confirmed"
+      },
+      {
+        "fault": "stale-revision",
+        "result": "expected-rejection-confirmed"
+      },
+      {
+        "fault": "partial",
+        "result": "expected-rejection-confirmed"
+      },
+      {
+        "fault": "unexpected-issue",
+        "result": "expected-rejection-confirmed"
+      },
+      {
+        "fault": "bad-code",
+        "result": "expected-rejection-confirmed"
+      }
+    ],
+    "canonical_requests": 61,
+    "unique_requests_executed": 61,
+    "assertions": 129,
+    "result": "passed"
+  },
+  "historicalLockBytePreserved": true,
+  "historicalSnapshotBytePreserved": true,
+  "unchanged": [
+    "native collection",
+    "versioned environment",
+    "npm lockfile",
+    "external OpenAPI package"
+  ],
+  "npmAuditExistingDevelopmentDependencies": {
+    "moderate": 7,
+    "high": 12,
+    "critical": 1,
+    "total": 20,
+    "resolvedInThisTask": false
+  },
+  "notPerformed": [
+    "AWS calls",
+    "deployment",
+    "new payment",
+    "pull request",
+    "CI monitoring"
+  ]
+}

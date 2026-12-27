@@ -14,7 +14,7 @@ Este pacote é uma entrada verificável para o Swagger UI da REQ-11-10. A identi
 
 Auth provém de `contracts/openapi.json` do commit fixado de Serverless. Atendimento, Catálogo e Estoque, OS, Compositor e Pagamento foram regenerados com .NET SDK 10.0.402, `Release`, `OpenApiGenerateDocuments=true`, `OpenApiDocumentsDirectory=<saída>` e os projetos registrados em `sourcePath`. Os cinco checkouts não tinham alterações rastreadas na geração. As entradas de configuração foram as mesmas do export da CI: conexão descartável em `127.0.0.1:1`, issuer/audience `openapi-build`, chave JWT aleatória apenas no processo, Inbox/Outbox/Notifications desabilitados e metadata EC2 desabilitada. Nenhum segredo real ou endpoint AWS é necessário para a geração.
 
-As seis fontes têm JSON idêntico ao das fontes da última conferência de Hom; diferenças de bytes por formatação têm checksums próprios. Isso demonstra compatibilidade documental, sem transferir a evidência de execução para os commits recém-integrados. O snapshot histórico do Postman permanece preservado até sua vinculação à versão de entrega.
+As seis fontes têm JSON idêntico ao das fontes da última conferência de Hom; diferenças de bytes por formatação têm checksums próprios. Isso demonstra compatibilidade documental, sem transferir a evidência de execução para os commits recém-integrados. O lock ativo do Postman aponta este candidato; o snapshot e o lock históricos permanecem preservados separadamente para rastrear o aceite anterior de Hom.
 
 ## Verificar e regenerar o consolidado
 
@@ -42,4 +42,4 @@ A suíte operacional completa também exige Docker iniciado, kubectl e OpenSSL n
 
 Selecione os commits completos de todos os componentes e do mapa. Para os serviços, exporte novamente os contratos com os projetos/configuração acima; para Auth, obtenha os bytes do arquivo versionado. Em uma entrega implantada, os contratos imutáveis podem ser obtidos pelo fluxo existente de `operations/openapi_contract.py download-release`, usando o objeto de revisões efetivamente implantadas e a evidência do Gateway. Preserve os bytes, registre os novos hashes e revise o manifesto antes de executar `build` e `verify`. Não troque apenas o SHA de origem mantendo um contrato de outro commit.
 
-Para fechar a entrega, vincule o contrato avaliado ao lock da coleção Postman e publique a documentação conforme a REQ-11-10. Se a versão de entrega mudar, gere outro candidato e repita a conferência. A preparação deste pacote não publica Pages, tag, release ou PR.
+O contrato avaliado já está vinculado ao [lock da coleção Postman](../postman/contract-lock.json). Para fechar a entrega, publique a documentação conforme a REQ-11-10 e revise o vínculo se a versão final selecionada mudar. Se a versão de entrega mudar, gere outro candidato e repita a conferência. A preparação deste pacote não publica Pages, tag, release ou PR.

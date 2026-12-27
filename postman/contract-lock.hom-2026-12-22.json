@@ -1,0 +1,56 @@
+{
+  "format": "postman-collection-v3",
+  "format_schema": "https://schema.postman.com/collection/json/v3.0.0/draft-07/collection.json",
+  "format_schema_sha256": "e249c68aac8075af23abecf77788d68a508d194dc3c6698095868c8eb71ef9da",
+  "source_repository": "pknfelps/GerenciamentoMecanicaSistema",
+  "source_revision": "814c81cd24564bd96931e4020cb56555a6721249",
+  "legacy_reference_revision": "129ab985ff67a35e93bfdad6594b963b0822da21",
+  "contract": {
+    "path": "contracts/hom-validation.openapi.json",
+    "sha256": "75c7277f75918de7d7d43f5584829437e35d45b507ea24fffef6205d148016e3",
+    "status": "preliminary-hom",
+    "version": "hom-validation-2026-12-12",
+    "sources": {
+      "auth": {
+        "commit": "41a81ed8256789c63a15aa6feca95696b84b99c2",
+        "repository": "pknfelps/GerenciamentoMecanicaServerless",
+        "sha256": "0f0289021744900999b322b0aae31b909987dc87ca223a5b5c862eb8bb11c0d7",
+        "s3_version_id": "aK1RzYYmYLs0yqFxshK24xqVqqy34_ur"
+      },
+      "atendimento": {
+        "commit": "c089998c18698e34ed6422429a2ed847466d8b01",
+        "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+        "sha256": "0c352b34f945ab2b157e2f92a47c56f36ab2a68e6aab3467fef0467f4d153041",
+        "s3_version_id": "az118IWYr9oZ9sP5SiADnVDse84Q4hpw"
+      },
+      "catalogo-estoque": {
+        "commit": "06daa923ad98962f6a769f84083874e88ae6fb7f",
+        "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+        "sha256": "f97e5b4dd5f90eb9a06f13c65180a9e02463fe536a0d750ff00b8d301fe8ef56",
+        "s3_version_id": "Y46Bj0YluYchlnHocDCsvLksZy0bE_2E"
+      },
+      "os": {
+        "commit": "72dc75d43cc96ae98ead17c4a4f77b490be612d8",
+        "repository": "pknfelps/GerenciamentoMecanicaOS",
+        "sha256": "c2a21203b2eccbc18bf8fe21242406aa5fec415f7294d59a86a925f3af300778",
+        "s3_version_id": "gGsNjqLy4.JpL098uNOz3HeqNmbSCOSw"
+      },
+      "compositor": {
+        "commit": "72dc75d43cc96ae98ead17c4a4f77b490be612d8",
+        "repository": "pknfelps/GerenciamentoMecanicaOS",
+        "sha256": "a1273403b20edc9e91e9124f0a38752277f24402a2d9beb41024bc8989e40717",
+        "s3_version_id": "7WDW_Av.ctpIGth.XFXa4I8.8ArMjEaD"
+      },
+      "pagamento": {
+        "commit": "a4bbad02ebeaffce8fb03c09f735f4f41c6673e5",
+        "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+        "sha256": "791d078b7eca6a190c5628461c4a033d709950f5ae05c0e9d01277ea708d9694",
+        "s3_version_id": "En3mAheK9XC_0AQaU7xeN3JfwaV1_e_t"
+      }
+    }
+  },
+  "route_map_revision": "c39088afd223a04aadc42e64d5621548384bcece",
+  "route_map_sha256": "ddc92813f168f05f0e98d7153b11b1bbe7d40503a56f1fc28f75db0d9beddc6d",
+  "release": null,
+  "hom_execution": null
+}

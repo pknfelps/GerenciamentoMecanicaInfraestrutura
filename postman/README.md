@@ -1,6 +1,6 @@
 # Demonstração da Fase 4 pelo Gateway
 
-[Coleção YAML v3](Fase4/) · [Ambiente Hom sem sessão](environments/Hom.environment.yaml) · [Contrato avaliado](contracts/hom-validation.openapi.json) · [Revisões e checksums](contract-lock.json)
+[Coleção YAML v3](Fase4/) · [Ambiente Hom sem sessão](environments/Hom.environment.yaml) · [Contrato candidato avaliado](../contracts/release-candidate/openapi.json) · [Revisões e checksums](contract-lock.json)
 
 Esta é a coleção central de demonstração em Infraestrutura: **61 requisições**, preparação de sessão e três pastas independentes. Substitui, para a Fase 4, os roteiros de orçamento de `GerenciamentoMecanicaSistema/postman`. O acervo anterior permanece como histórico; suas rotas `/budget`, exclusão de OS e probes não fazem parte desta coleção pelo Gateway.
 
@@ -29,7 +29,7 @@ Preencha os valores nessa cópia/na sessão local do Postman. Senhas, JWTs, cód
 | `payment_timeout_ms` | Padrão 300.000 ms; espera a consulta financeira confirmar a quitação. |
 | `revision_comment` | Comentário do pedido de alteração. |
 
-O valor de `gateway_url` permanece vazio no template. Com Hom provisionado, obtenha o endpoint atual pelo responsável pelo ambiente ou pelo parâmetro SSM `/mecanica/hom/gateway/v2/endpoint`, usando a identidade de leitura do ambiente. O hostname contido no snapshot OpenAPI é histórico e não deve ser copiado como configuração atual.
+O valor de `gateway_url` permanece vazio no template. Com Hom provisionado, obtenha o endpoint atual pelo responsável pelo ambiente ou pelo parâmetro SSM `/mecanica/hom/gateway/v2/endpoint`, usando a identidade de leitura do ambiente. O servidor `.invalid` do contrato candidato é um placeholder. O hostname do snapshot histórico também não deve ser copiado como configuração atual. Ao provisionar o ambiente ou recriar o Gateway, confira e atualize a URL do webhook no Mercado Pago Developers, incluindo o stage e `/webhooks/mercado-pago`, antes de testar o pagamento.
 
 ## Preparação manual
 
@@ -49,6 +49,8 @@ Cada pasta começa com novas consultas de preço/saldo e abre **uma nova OS**, s
 `success_*`, `rejected_*` e `revision_*` são estados locais separados: um roteiro não reutiliza a OS/versão de outro. A primeira chamada de cada roteiro limpa somente seu próprio estado anterior. Execute sequencialmente, com saldo suficiente e sem alterações concorrentes nos registros de teste.
 
 ### 01 — Aprovação, pagamento e entrega
+
+A execução que gera uma nova cobrança exige aprovação explícita do usuário para aquela geração.
 
 Execute `01 Abertura ate QR`: cria/diagnostica a OS, aprova a versão consultada, aguarda `WaitingForExecution`, inicia/conclui o reparo e espera a cobrança pagável. A consulta confirma valor/BRL, versão, QR não vazio e vencimento futuro; guarda apenas o `charge_id` na sessão. As instruções ficam na resposta de `14 Consultar QR pagavel`.
 
@@ -74,9 +76,13 @@ Um retorno HTTP inesperado ou uma asserção de negócio falha interrompe a sequ
 
 ## Contrato e rastreabilidade
 
-O [lock](contract-lock.json) registra a origem da coleção legada, o mapa público e o checksum do schema oficial Postman. O snapshot OpenAPI é o contrato consolidado **preliminar de Hom de 12/12/2026**, com seis fontes imutáveis por SHA e checksums. Ele contém as 43 operações do mapa avaliado; não é uma release definitiva e seu servidor histórico não comprova um ambiente ativo.
+O [lock ativo](contract-lock.json) vincula a coleção ao pacote **fase4-2026-12-27-rc1**, estado `candidate`, introduzido no commit completo `7cc6961cda049f901e2be4d00905548561ceeed8` de Infraestrutura e integrado em `develop`. O [manifesto](../contracts/release-candidate/manifest.json) conserva as seis fontes por repositório, SHA completo e checksum. O OpenAPI é lido diretamente do pacote central, sem criar uma cópia divergente em `postman/`.
 
-O validador confere métodos/paths e perfis contra `config/public-routes.json`, além dos corpos contra esse snapshot. O contrato definitivo e o vínculo à release continuam na REQ-11-08. Quando a entrega mudar, reavalie a coleção e atualize o snapshot/lock com a nova evidência, preservando os checksums. O arquivo do snapshot mantém seus bytes originais no Git para permitir essa conferência.
+O validador confere hash/versão/estado do contrato e do manifesto, revisões e hashes das seis fontes, mapa público e metadados de origem do OpenAPI. Em seguida, confere métodos/paths e perfis das requisições contra `config/public-routes.json` e os 16 corpos contra o contrato consolidado de 43 operações. `npm test` também executa os testes negativos desse vínculo antes da suíte Newman.
+
+O [lock histórico](contract-lock.hom-2026-12-22.json) preserva integralmente o lock anterior. Seu [snapshot](contracts/hom-validation.openapi.json), versão `hom-validation-2026-12-12`, foi o contrato usado na rodada integrada concluída em 22/12/2026. Ambos têm hashes conferidos pelo lock ativo. `hom_execution` identifica esse aceite como **histórico**, vinculado à evidência integrada em `72e1c88ae7d2d35273c31939d4a4218ac11a3b8d`; ele não declara os commits do candidato implantados ou testados em Hom.
+
+Os seis contratos do candidato mantêm o mesmo conteúdo JSON das fontes históricas. A revalidação local cobre a compatibilidade documental; a geração de uma release final ou a troca de suas revisões exige revisar novamente o pacote e atualizar o lock. O candidato ainda não é uma release final publicada. [Guia do pacote externo](../contracts/README.md).
 
 ## Validação local reproduzível
 
@@ -94,6 +100,6 @@ Em Linux/macOS, use `artifacts/postman/venv/bin/python` para `POSTMAN_PYTHON`. O
 
 Os testes executam os scripts reais no sandbox Postman/Newman **apenas contra um Gateway simulado em loopback**. O YAML v3 continua sendo a fonte versionada; um JSON v2.1 equivalente é gerado somente em `artifacts/postman/` para compatibilidade com o runner. Esse artefato não muda o formato da coleção nem certifica a importação/execução pelo cliente Postman em Hom.
 
-Os testes cobrem todas as requisições, os três finais, autenticação/preparação, polling e rejeições de dados incoerentes. Resultados estruturais e de scripts ficam em `artifacts/postman/structure-verification.json` e `scripts-verification.json`. Nenhum teste local usa credencial real ou chama o endpoint histórico do snapshot.
+Os testes cobrem todas as requisições, os três finais, autenticação/preparação, polling e rejeições de dados incoerentes. Resultados estruturais e de scripts ficam em `artifacts/postman/structure-verification.json` e `scripts-verification.json`. Nenhum teste local usa credencial real, chama Hom ou gera cobrança. O relatório distingue `release_status`/`release_version`/`release_revision`, `historical_hom` e `hom_execution`: a execução local não é registrada como uma execução integrada.
 
-[Evidência da REQ-11-09](../docs/evidencias/req-11-09-postman.md). Os três roteiros foram exercitados em Hom com o Postman CLI 1.102.0 e dados de teste. A tarefa permanece **em revisão** até integrar a correção da coleção nativa e vinculá-la ao contrato da release entregue.
+[Evidência da REQ-11-09](../docs/evidencias/req-11-09-postman.md). Os três roteiros foram exercitados em Hom com o Postman CLI 1.102.0 e dados de teste. A correção nativa já está integrada e o lock está vinculado ao candidato da entrega; esta atualização permanece **em revisão** até sua integração. A publicação do Swagger UI pertence à REQ-11-10.

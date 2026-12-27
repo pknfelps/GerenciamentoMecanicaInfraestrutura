@@ -8,6 +8,10 @@ const { spawnSync } = require('node:child_process');
 const newman = require('newman');
 const root = path.resolve(__dirname, '..');
 const output = path.resolve(root, '../artifacts/postman');
+const lockTests = spawnSync(process.env.POSTMAN_PYTHON || 'python', ['-B', '-m', 'unittest', 'discover',
+  '-s', path.join(root, 'tests'), '-p', 'test_*.py', '-v'], { encoding: 'utf8', windowsHide: true });
+if (lockTests.status !== 0) throw new Error(lockTests.stdout + lockTests.stderr);
+process.stdout.write(lockTests.stdout); process.stderr.write(lockTests.stderr);
 const args = [path.join(root, 'validate.py')];
 if (process.env.POSTMAN_SCHEMA) args.push('--schema', process.env.POSTMAN_SCHEMA);
 const validation = spawnSync(process.env.POSTMAN_PYTHON || 'python', args, { encoding: 'utf8', windowsHide: true });

@@ -10,6 +10,8 @@ from urllib.request import urlopen
 import yaml
 from jsonschema import Draft7Validator
 
+from contract_lock import load_locked_contract
+
 
 def require(condition, message):
     if not condition:
@@ -111,9 +113,7 @@ def main():
     for key, value in variables.items():
         if key.endswith(('_token', '_password', '_code', '_challenge_id', '_order_id', '_quote_version', '_charge_id')) or key in ['customer_id', 'vehicle_id', 'service_id', 'material_id', 'gateway_url']:
             require(value == '', f'Dado de sessão/ambiente deve estar vazio: {key}')
-    api_bytes = (root / lock['contract']['path']).read_bytes()
-    require(hashlib.sha256(api_bytes).hexdigest() == lock['contract']['sha256'], 'Snapshot do contrato divergente.')
-    api = json.loads(api_bytes)
+    api = load_locked_contract(root, lock)
     route_bytes = (root.parent / 'config/public-routes.json').read_bytes()
     require(hashlib.sha256(route_bytes).hexdigest() == lock['route_map_sha256'], 'Mapa público mudou; reavalie a coleção e o lock.')
     route_map = json.loads(route_bytes)
@@ -168,7 +168,10 @@ def main():
               'folders': expected_folders, 'request_bodies': sum('body' in request for request in requests),
               'contract_status': lock['contract']['status'], 'contract_sha256': lock['contract']['sha256'],
               'route_map_sha256': lock['route_map_sha256'], 'schema_sha256': lock['format_schema_sha256'],
-              'hom_execution': 'pending'}
+              'release_status': lock['release']['status'], 'release_version': lock['release']['version'],
+              'release_revision': lock['release']['revision'],
+              'historical_hom': lock['hom_execution']['status'],
+              'hom_execution': 'not-executed-by-local-validation'}
     (output / 'structure-verification.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps(report))
 
