@@ -1,0 +1,44 @@
+name: verify-removal
+run-name: ${{ inputs.operation_id && format('cycle:{0}:{1}', inputs.operation_id, inputs.operation_step) || github.workflow }}
+on:
+  workflow_dispatch:
+    inputs:
+      expected_revision:
+        type: string
+        default: ''
+        description: Frozen repository SHA supplied by the coordinating operation
+      operation_id:
+        type: string
+        default: ''
+      operation_step:
+        type: string
+        default: ''
+      environment_lock:
+        type: string
+        default: ''
+      environment:
+        description: 'Destino: develop/hom ou main/prd'
+        type: choice
+        required: true
+        default: hom
+        options: [hom, prd]
+      stage:
+        description: 'Ausencia ou pre-requisito a confirmar, sem remover recursos'
+        type: choice
+        required: true
+        default: base-ready
+        options: [gateway-removed, consumers-removed, email-prereqs, auth-removed, email-removed, os-removed, catalogo-estoque-removed, pagamento-removed, postgresql-removed, base-ready, base-removed]
+
+permissions: {}
+
+jobs:
+  selecionar-develop:
+    name: Selecionar develop para verificar a remocao de Hom
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Indicar a branch de homologacao
+        shell: bash
+        run: |
+          echo '::error::Em Use workflow from, selecione a branch develop e o ambiente hom para verificar a remocao de Hom.'
+          exit 1
