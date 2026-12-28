@@ -59,15 +59,15 @@ resource "aws_s3_bucket_policy" "shared" {
       Effect    = "Deny"
       Principal = "*"
       Action    = "s3:PutObject"
-      # Upload nativo SAM nao envia If-None-Match. Excecao somente nestes prefixos.
-      NotResource = flatten([for component in ["auth", "email"] : [
+      # SAM usa upload nativo; checkpoints tem guards condicionais proprios abaixo.
+      NotResource = concat(flatten([for component in ["auth", "email"] : [
         for environment in local.environments : "${local.bucket_arns.artifacts}/sam/${component}/${environment}/*"
-      ]])
+      ]]), local.operation_checkpoint_arns)
       Condition = {
         Null = { "s3:if-none-match" = "true" }
         Bool = { "s3:ObjectCreationOperation" = "true" }
       }
-    }] : [], [for statement in local.environment_lock_delete_guards : statement if each.key == "artifacts"])
+    }] : [], each.key == "artifacts" ? local.operation_checkpoint_write_guards : [], [for statement in local.environment_lock_delete_guards : statement if each.key == "artifacts"])
   })
   depends_on = [aws_s3_bucket_public_access_block.shared]
 }
