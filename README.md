@@ -227,3 +227,7 @@ A REQ-09-12 prepara gates de base, dados, aplicações e entrada pública, com r
 ## Coordenação do ciclo de ambiente
 
 A REQ-08-10 prepara o [coordenador dos workflows proprietários](operations/environment-cycle.md): seleção de sete revisões, trava global, paralelismo por dependências, gates, checkpoints e retomada. O padrão plan não opera o ambiente. Configuração do App/bootstrap e aceite integrado ficam para a próxima rodada autorizada de Hom.
+
+## Contexto de usuário na entrada dos microsserviços
+
+A [implementação da REQ-03-22](docs/evidencias/req-03-22-contexto-gateway.md) retira JWT/segredo dos cinco componentes e restringe o contexto do Gateway ao listener HTTP/8080 protegido. HTTPS/8443 preserva ServiceAccount/TokenReview. As reduções de IAM e o novo código aguardam implantação e aceite na próxima rodada autorizada de Hom.
