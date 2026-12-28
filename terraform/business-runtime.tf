@@ -29,7 +29,7 @@ resource "aws_iam_role" "attendance_runtime" {
 }
 
 resource "aws_iam_role_policy" "business_runtime_secrets" {
-  for_each = merge(local.postgres_runtime_roles, { pagamento = aws_iam_role.payment_runtime.id })
+  for_each = local.postgres_runtime_roles
 
   name = "read-runtime-secrets"
   role = each.value
@@ -39,12 +39,9 @@ resource "aws_iam_role_policy" "business_runtime_secrets" {
       Effect = "Allow"
       Action = ["secretsmanager:GetSecretValue"]
       # BancoDados cria a credencial de aplicação após a base, com endpoint e login no JSON.
-      Resource = concat(
-        [aws_secretsmanager_secret.jwt.arn],
-        contains(keys(local.postgres_runtime_roles), each.key) ? [
-          "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:/mecanica/${var.environment}/database/${each.key}-??????"
-        ] : []
-      )
+      Resource = [
+        "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:/mecanica/${var.environment}/database/${each.key}-??????"
+      ]
     }]
   })
 }

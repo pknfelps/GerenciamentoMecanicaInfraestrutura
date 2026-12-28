@@ -11,7 +11,7 @@ Cada serviço receptor chama o TokenReview do Kubernetes em `https://kubernetes.
 
 O Compositor usa `compositor/compositor`. Cada Deployment que faz chamadas monta um token projetado por destino. Por exemplo, OS usa a projeção abaixo para Catálogo e Estoque. Use `serviceAccountName: os` no Pod e monte o volume somente para leitura no contêiner.
 
-A associação EKS Pod Identity de `compositor/compositor` permite ao runtime ler o Secret JWT do ambiente. As quatro consultas de negócio usam os tokens Kubernetes projetados para os respectivos destinatários.
+A identidade EKS Pod Identity de `compositor/compositor` permanece isolada, sem policy de leitura do Secret JWT. As quatro consultas de negócio usam os tokens Kubernetes projetados para os respectivos destinatários. Usuários são autenticados pelo contexto sobrescrito no Gateway e aceito só no listener HTTP/8080 protegido; HTTPS/8443 mantém exclusivamente a identidade de serviço. [REQ-03-22: implementação e aceite pendente](../docs/evidencias/req-03-22-contexto-gateway.md).
 
 ```yaml
 volumes:

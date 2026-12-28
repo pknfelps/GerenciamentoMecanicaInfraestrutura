@@ -71,13 +71,8 @@ run "workload_namespace_access" {
         "aws:RequestTag/kubernetes-namespace"       = "compositor"
         "aws:RequestTag/kubernetes-service-account" = "compositor"
       }
-      && jsondecode(aws_iam_role_policy.compositor_jwt.policy).Statement == [{
-        Effect   = "Allow"
-        Action   = ["secretsmanager:GetSecretValue"]
-        Resource = aws_secretsmanager_secret.jwt.arn
-      }]
     )
-    error_message = "A identidade de runtime do Compositor deve usar somente o Secret JWT do ambiente."
+    error_message = "A identidade de runtime do Compositor deve permanecer isolada no seu namespace/ServiceAccount, sem policy de leitura JWT."
   }
 }
 
@@ -159,23 +154,18 @@ run "business_runtime_access" {
 
   assert {
     condition = toset(keys(aws_iam_role_policy.business_runtime_secrets)) == toset([
-      "atendimento", "os", "catalogo-estoque", "pagamento"
+      "atendimento", "os", "catalogo-estoque"
       ]) && alltrue([
       for component, policy in aws_iam_role_policy.business_runtime_secrets :
       one(jsondecode(policy.policy).Statement).Action == ["secretsmanager:GetSecretValue"]
       && one(jsondecode(policy.policy).Statement).Effect == "Allow"
-      && toset(one(jsondecode(policy.policy).Statement).Resource) == toset(concat(
-        ["arn:aws:secretsmanager:us-east-1:123456789012:secret:/mecanica/hom/base/jwt-abcdef"],
-        component == "pagamento" ? [] : [
-          "arn:aws:secretsmanager:us-east-1:123456789012:secret:/mecanica/hom/database/${component}-??????"
-        ]
-      ))
+      && toset(one(jsondecode(policy.policy).Statement).Resource) == toset(["arn:aws:secretsmanager:us-east-1:123456789012:secret:/mecanica/hom/database/${component}-??????"])
       && policy.role == merge({ for service, role in aws_iam_role.sqs_runtime : service => role.id }, {
         atendimento = aws_iam_role.attendance_runtime.id
         pagamento   = aws_iam_role.payment_runtime.id
       })[component]
     ])
-    error_message = "A role pode ler o JWT de Hom e somente a própria credencial de aplicação, sem credenciais init ou de outro serviço."
+    error_message = "Somente os três proprietários PostgreSQL leem a própria credencial; Pagamento e Compositor não recebem leitura JWT, nem acesso a banco de outro serviço."
   }
 
   assert {
@@ -263,12 +253,7 @@ run "production_runtime_secrets_are_isolated" {
   assert {
     condition = alltrue([
       for component, policy in aws_iam_role_policy.business_runtime_secrets :
-      toset(one(jsondecode(policy.policy).Statement).Resource) == toset(concat(
-        ["arn:aws:secretsmanager:us-east-1:123456789012:secret:/mecanica/prd/base/jwt-abcdef"],
-        component == "pagamento" ? [] : [
-          "arn:aws:secretsmanager:us-east-1:123456789012:secret:/mecanica/prd/database/${component}-??????"
-        ]
-      ))
+      toset(one(jsondecode(policy.policy).Statement).Resource) == toset(["arn:aws:secretsmanager:us-east-1:123456789012:secret:/mecanica/prd/database/${component}-??????"])
       ]) && one(jsondecode(aws_iam_role_policy.attendance_auth.policy).Statement).Resource == (
       "arn:aws:lambda:us-east-1:123456789012:function:mecanica-prd-auth:live"
     )
