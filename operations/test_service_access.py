@@ -17,6 +17,9 @@ import yaml
 import service_access as access
 
 
+FORBIDDEN = json.loads((Path(__file__).with_name("fixtures") / "service-access-forbidden.json").read_text(encoding="utf-8"))
+
+
 def context(component="atendimento"):
     return {"OPENAPI_COMPONENT": component, "DEPLOY_ENVIRONMENT": "hom", "GITHUB_REF": "refs/heads/develop",
             "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": f"pknfelps/{access.REPOSITORIES[component]}",
@@ -49,9 +52,10 @@ class FakeApi:
         elif namespace == self.component:
             code, body = 201, deepcopy(payload)
         else:
-            message = (f'configmaps "{name}" is forbidden: User "{caller(self.component)}" cannot create '
-                       f'resource "configmaps" in API group "" in the namespace "{namespace}"')
-            code, body = 403, status(403, "Forbidden", name, message)
+            body = deepcopy(FORBIDDEN)
+            body["message"] = body["message"].replace(caller("atendimento"), caller(self.component)).replace(
+                'namespace "os"', f'namespace "{namespace}"')
+            code = 403
         return self.mutate(method, namespace, name, code, body)
 
 
@@ -101,18 +105,121 @@ class ServiceAccessTests(unittest.TestCase):
                 self.assertEqual(report["checks"][-1]["result"], "blocked")
 
     def test_foreign_status_must_match_resource_name_and_actual_caller(self):
-        for change in (lambda body: body["details"].update(name="other"),
-                       lambda body: body["details"].update(kind="secrets"),
-                       lambda body: body.update(message=body["message"].replace(caller("atendimento"), caller("os"))),
-                       lambda body: body.update(code=401)):
-            api = FakeApi("atendimento")
-            def mutate(method, ns, name, code, body):
-                if ns == "os":
-                    change(body)
-                return code, body
-            api.mutate = mutate
-            with self.assertRaises(ValueError):
-                access.prove(api, "atendimento", "req-09-02-access-123-2", caller("atendimento"), {"checks": []})
+        changes = (
+            ("different name", lambda body: body["details"].update(name="other")),
+            ("empty name", lambda body: body["details"].update(name="")),
+            ("null name", lambda body: body["details"].update(name=None)),
+            ("invalid name type", lambda body: body["details"].update(name=[])),
+            ("different resource", lambda body: body["details"].update(kind="secrets")),
+            ("missing details", lambda body: body.pop("details")),
+            ("null details", lambda body: body.update(details=None)),
+            ("invalid details type", lambda body: body.update(details=[])),
+            ("different caller", lambda body: body.update(message=body["message"].replace(caller("atendimento"), caller("os")))),
+            ("different namespace", lambda body: body.update(message=body["message"].replace('namespace "os"', 'namespace "pagamento"'))),
+            ("different verb", lambda body: body.update(message=body["message"].replace("cannot create", "cannot get"))),
+            ("different group", lambda body: body.update(message=body["message"].replace('API group ""', 'API group "apps"'))),
+            ("different resource message", lambda body: body.update(message=body["message"].replace('resource "configmaps"', 'resource "secrets"'))),
+            ("missing message", lambda body: body.pop("message")),
+            ("null message", lambda body: body.update(message=None)),
+            ("invalid message type", lambda body: body.update(message=[])),
+            ("different code", lambda body: body.update(code=401)),
+            ("different reason", lambda body: body.update(reason="Unauthorized")),
+            ("different status", lambda body: body.update(status="Success")),
+            ("different kind", lambda body: body.update(kind="ConfigMap")),
+            ("different API version", lambda body: body.update(apiVersion="v2")),
+        )
+        for label, change in changes:
+            with self.subTest(response=label):
+                api, report = FakeApi("atendimento"), {"checks": []}
+                def mutate(method, ns, name, code, body):
+                    if ns == "os":
+                        change(body)
+                    return code, body
+                api.mutate = mutate
+                with self.assertRaisesRegex(ValueError, "negado por autorizacao"):
+                    access.prove(api, "atendimento", "req-09-02-access-123-2", caller("atendimento"), report)
+                self.assertEqual(report["checks"][-1]["result"], "blocked")
+
+    def test_collection_forbidden_accepts_a_matching_name_when_supplied(self):
+        api, report = FakeApi("atendimento"), {"checks": []}
+        def mutate(method, namespace, name, code, body):
+            if code == 403:
+                body["details"]["name"] = name
+            return code, body
+        api.mutate = mutate
+        access.prove(api, "atendimento", "req-09-02-access-123-2", caller("atendimento"), report)
+        self.assertEqual(len(report["checks"]), 5)
+        self.assertTrue(all(check["result"] == "passed" for check in report["checks"]))
+
+    def test_unnamed_collection_forbidden_does_not_relax_named_not_found(self):
+        name = "req-09-02-access-123-2"
+        self.assertNotIn("name", FORBIDDEN["details"])
+        self.assertFalse(access.status_is(FORBIDDEN, 403, "Forbidden", name))
+        self.assertTrue(access.status_is(FORBIDDEN, 403, "Forbidden", name, allow_missing_name=True))
+        not_found = status(404, "NotFound", name)
+        not_found["details"].pop("name")
+        self.assertFalse(access.status_is(not_found, 404, "NotFound", name))
+        self.assertFalse(access.status_is(not_found, 404, "NotFound", name, allow_missing_name=True))
+
+    def test_own_absence_requires_exact_name_before_and_after_dry_run(self):
+        for call in (1, 3):
+            for supplied in (None, "", "other", "missing"):
+                with self.subTest(call=call, name=supplied):
+                    api, report = FakeApi("atendimento"), {"checks": []}
+                    def mutate(method, namespace, name, code, body):
+                        if len(api.calls) == call:
+                            if supplied == "missing":
+                                body["details"].pop("name")
+                            else:
+                                body["details"]["name"] = supplied
+                        return code, body
+                    api.mutate = mutate
+                    with self.assertRaisesRegex(ValueError, "ausencia do ConfigMap"):
+                        access.prove(api, "atendimento", "req-09-02-access-123-2", caller("atendimento"), report)
+                    self.assertEqual(len(api.calls), call)
+                    self.assertFalse(report["checks"])
+
+    def test_own_dry_run_success_still_requires_exact_object(self):
+        changes = (
+            lambda body: body["metadata"].update(name="other"),
+            lambda body: body["metadata"].pop("name"),
+            lambda body: body["metadata"].update(namespace="os"),
+            lambda body: body["metadata"].pop("namespace"),
+            lambda body: body.update(data={"purpose": "different"}),
+            lambda body: body.update(kind="Status"),
+            lambda body: body.update(apiVersion="v2"),
+        )
+        for index, change in enumerate(changes):
+            with self.subTest(response=index):
+                api, report = FakeApi("atendimento"), {"checks": []}
+                def mutate(method, namespace, name, code, body):
+                    if len(api.calls) == 2:
+                        change(body)
+                    return code, body
+                api.mutate = mutate
+                with self.assertRaisesRegex(ValueError, "dry-run nao foi aceita"):
+                    access.prove(api, "atendimento", "req-09-02-access-123-2", caller("atendimento"), report)
+                self.assertEqual(len(api.calls), 2)
+                self.assertFalse(report["checks"])
+
+    def test_unstructured_foreign_response_never_proves_isolation(self):
+        for body in (None, [], "Forbidden", 403):
+            with self.subTest(body=body):
+                api, report = FakeApi("atendimento"), {"checks": []}
+                api.mutate = lambda method, namespace, name, code, original: (403, body) if namespace == "os" else (code, original)
+                with self.assertRaisesRegex(ValueError, "negado por autorizacao"):
+                    access.prove(api, "atendimento", "req-09-02-access-123-2", caller("atendimento"), report)
+                self.assertEqual(report["checks"][-1]["result"], "blocked")
+
+    def test_transport_decodes_collection_forbidden_http_error(self):
+        api = access.Kubernetes.__new__(access.Kubernetes)
+        api.endpoint, api.token = "https://cluster.example", "k8s-aws-v1.synthetic"
+        class Opener:
+            def open(self, request, timeout):
+                raise HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(json.dumps(FORBIDDEN).encode()))
+        api.opener = Opener()
+        code, body = api.request("POST", "os", "req-09-02-access-123-2", access.configmap("os", "req-09-02-access-123-2"))
+        self.assertEqual((code, body), (403, FORBIDDEN))
 
     def test_own_denial_absence_errors_or_persistence_block_the_test(self):
         for failing_call in (1, 2, 3):

@@ -1,5 +1,7 @@
 # REQ-09-02 — preparação da validação OIDC nos workflows
 
+**Atualização de 28/12/2026:** corrigido localmente o parser do `Forbidden` observado nos cinco runs de Hom. A suíte operacional final passou com **211 testes**, zero falhas/erros/ignorados. O aceite negativo real permanece pendente da integração da correção, atualização dos pins dos chamadores e nova execução autorizada. O registro abaixo preserva a preparação original; a correção está detalhada na seção final.
+
 Preparação local concluída em 27/12/2026. O teste real com as cinco roles permanece pendente da próxima subida autorizada de Hom. Os critérios de base/namespaces e identidade independente do Compositor conservam suas evidências históricas; nenhum aceite OIDC novo foi declarado nesta preparação.
 
 ## Entrega
@@ -34,3 +36,24 @@ Os logs locais completos foram preservados fora do Git em `req0902-preparation/o
 Integrar Infraestrutura primeiro e confirmar o SHA no remoto antes dos quatro PRs dos serviços. Na próxima rodada provisionada, executar os cinco chamadores manualmente em develop/hom e guardar os cinco relatórios: **cinco provas positivas e vinte negativas**, incluindo OS ↔ Compositor. O método comprova a autorização da operação de criação de ConfigMap; não afirma auditar todos os verbos e recursos.
 
 Nenhum deploy, apply, destroy, workflow dispatch, tag ou release foi executado. Nenhum PR foi aberto automaticamente. Próxima implementação independente sugerida: preparar a REQ-09-12 (verificações de prontidão); o aceite integrado dela continua dependente da prova restante de REQ-09-02 em Hom.
+
+## Correção do parser de Forbidden — 28/12/2026
+
+Os cinco runs de `validate-access` autenticaram as roles reais por OIDC e aprovaram o namespace próprio com `201`, comprovando ausência do objeto antes e depois. Todos pararam na primeira negativa alheia: o EKS respondeu `403`, mas o verificador exigia `details.name` na resposta de criação na coleção. O formato observado contém somente `details.kind=configmaps`; os mocks incluíam o nome artificialmente. As vinte negativas não foram completadas e não são declaradas aprovadas.
+
+A ausência de nome passa a ser aceita somente no `403/Forbidden` de criação, com opção explícita no chamador. Permanecem obrigatórios `v1/Status/Failure`, código/reason, recurso e a mensagem com caller, verbo `create`, grupo vazio e namespace corretos. Se um nome for fornecido, deve coincidir com o da prova. Leituras `404/NotFound` e sucesso `201` continuam exigindo o objeto/nome exatos. Respostas malformadas, identidades divergentes, admission e erros alternativos continuam bloqueando a prova.
+
+A fixture versionada `operations/fixtures/service-access-forbidden.json` preserva o formato do `403` diagnóstico do EKS com identificação de sessão sanitizada, sem tokens/credenciais. O teste das cinco roles e vinte negativas locais usa esse formato. Regressões adicionais cobrem nome opcional válido, nome divergente/vazio/nulo, ausência estrita antes/depois, objeto próprio incorreto, caller/recurso/grupo/verbo/namespace divergentes, campos malformados e decodificação de `HTTPError` pelo transporte.
+
+### Validações finais da correção
+
+| Verificação | Resultado |
+|---|---|
+| Regressão antes da correção, com o parser antigo e a fixture real | Falha reproduzida nas cinco roles, como esperado |
+| Testes de parser/acesso | **15 aprovados** |
+| Parser/acesso e guardas dos workflows na suíte completa | **17 aprovados**, incluídos no total abaixo |
+| Suíte completa `python -B -m unittest discover -s operations -v` | **211 aprovados**, zero falhas, erros ou ignorados; Collector real em Docker |
+
+As evidências locais ficam em `req0902-forbidden-parser-fix-20261228/`, incluindo `regression-before-fix.log`, `parser-regressions.log`, `operations-tests.log` e `operations-tests-result.json`. Nenhum arquivo Terraform, IAM, RBAC, workflow ou pin de serviço foi alterado. Não houve chamada a Hom, dispatch, deploy, apply ou leitura de credencial nesta correção/testes locais.
+
+Próximo passo: revisar/integrar a correção de Infraestrutura e então atualizar os pins imutáveis do reutilizável nos quatro repositórios de serviços (OS tem dois chamadores). O checkout das ferramentas usa `job.workflow_sha`; apenas integrar a correção em Infraestrutura não altera os chamadores ainda fixados no SHA anterior. Os cinco workflows devem ser repetidos somente após autorização, para produzir as cinco provas positivas e vinte negativas reais. Nenhum PR foi aberto e nenhum workflow foi redisparado nesta etapa.

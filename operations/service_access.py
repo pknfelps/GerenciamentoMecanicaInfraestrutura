@@ -98,10 +98,15 @@ def configmap(namespace, name):
             "data": {"purpose": "REQ-09-02 authorization server dry-run"}}
 
 
-def status_is(body, code, reason, name):
-    return (isinstance(body, dict) and body.get("apiVersion") == "v1" and body.get("kind") == "Status"
+def status_is(body, code, reason, name, *, allow_missing_name=False):
+    if not isinstance(body, dict) or not isinstance(body.get("details"), dict):
+        return False
+    details = body["details"]
+    # A collection POST can be forbidden before the server resolves the object name.
+    unnamed_forbidden = allow_missing_name and code == 403 and reason == "Forbidden" and "name" not in details
+    return (body.get("apiVersion") == "v1" and body.get("kind") == "Status"
             and body.get("status") == "Failure" and body.get("code") == code and body.get("reason") == reason
-            and body.get("details", {}).get("kind") == "configmaps" and body["details"].get("name") == name)
+            and details.get("kind") == "configmaps" and (details.get("name") == name or unnamed_forbidden))
 
 
 def prove(api, component, name, caller, report):
@@ -125,9 +130,10 @@ def prove(api, component, name, caller, report):
         if namespace == component:
             continue
         code, body = api.request("POST", namespace, name, configmap(namespace, name))
-        message = body.get("message", "") if isinstance(body, dict) else ""
+        message = body.get("message") if isinstance(body, dict) else None
         authorization = f'User "{caller}" cannot create resource "configmaps" in API group "" in the namespace "{namespace}"'
-        denied = (code == 403 and status_is(body, 403, "Forbidden", name) and authorization in message)
+        denied = (code == 403 and status_is(body, 403, "Forbidden", name, allow_missing_name=True)
+                  and isinstance(message, str) and authorization in message)
         report["checks"].append({"namespace": namespace, "expected": "forbidden", "httpStatus": code,
                                  "reason": "Forbidden" if denied else "UnexpectedResponse",
                                  "result": "passed" if denied else "blocked"})
