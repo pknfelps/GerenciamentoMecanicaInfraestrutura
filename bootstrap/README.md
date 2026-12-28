@@ -44,6 +44,14 @@ A REQ-09-13 acrescenta a identidade persistente de leitura `mecanica-{ambiente}-
 
 A REQ-03-16 permite à pipeline de Email criar, consultar, atualizar e remover o vínculo SQS somente da EmailFunction do mesmo ambiente. Aplique o plano do bootstrap antes do próximo provisionamento Serverless. A role runtime já possui o consumo da fila operacional; a alteração não concede acesso a filas de outros serviços. `terraform test` valida o escopo dos ARNs e o tamanho da política sem acessar a AWS.
 
+## Checkpoints do coordenador — REQ-08-10
+
+O bucket de artefatos conserva a criacao condicional dos artefatos comuns e as excecoes SAM existentes. Somente `operations/hom/*.json` e `operations/prd/*.json` recebem guards proprios: criacao com `If-None-Match: *` ou atualizacao com `If-Match` contendo o ETag especifico. Escrita sem condicao, `If-Match: *` e `If-None-Match` diferente de `*` sao negados. Arquivos de outra extensao/ambiente permanecem sob a regra geral; as protecoes de exclusao/versoes das travas nao mudam.
+
+A role do coordenador continua limitada ao seu ambiente. A policy do bucket nao concede uma nova identidade ou acao; corrige a negacao explicita que impedia as atualizacoes de checkpoint ja previstas na role. O plano desta correcao deve ser revisado antes de apply. A operacao Hom bloqueada e sua trava nao sao removidas ou retomadas por esta alteracao.
+
+[Diagnostico, validacoes e limites](../docs/evidencias/req-08-10-checkpoint-policy.md).
+
 ## Deploy dos workloads da Fase 4
 
 O bootstrap mantém cinco repositórios ECR imutáveis em `mecanica/<componente>`. Hom e Prd compartilham os repositórios e usam roles diferentes para publicar e implantar. O Kubernetes usa o digest publicado.
