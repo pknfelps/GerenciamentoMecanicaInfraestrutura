@@ -1,6 +1,6 @@
 {
   "name": "Mecânica — Operação da API e Kubernetes",
-  "description": "Operação HTTP e Kubernetes por ambiente. Fonte versionada em GerenciamentoMecanicaInfraestrutura/observability/newrelic. Recursos persistentes, independentes do destroy AWS.",
+  "description": "Operação HTTP dos cinco serviços e Kubernetes por ambiente. Configuração persistente versionada em Infraestrutura.",
   "permissions": "PUBLIC_READ_ONLY",
   "pages": [
     {
@@ -19,11 +19,11 @@
             "id": "viz.markdown"
           },
           "rawConfiguration": {
-            "text": "## Operação da API e Kubernetes\nSelecione **hom** ou **prd** e o período no seletor global; sugestão operacional: **30 minutos**. O filtro é de visualização, não de autorização.\n**Sem dados não significa zero ou ambiente saudável.** Os valores representam o intervalo escolhido, inclusive pods já removidos. Consulte a última amostra; um valor histórico não comprova disponibilidade agora.\nVolume, códigos e latência HTTP excluem live/ready/startup; requisições ativas podem incluir probes. 4xx são respostas distintas de falhas técnicas 5xx. Latência em **ms**, CPU em **cores**, memória em **MiB**; recursos alocáveis não são capacidade física."
+            "text": "## Operação da API e Kubernetes\nSelecione **hom** ou **prd** e o período no seletor global; sugestão operacional: **30 minutos**. O filtro é de visualização, não de autorização.\n**Sem dados não significa zero ou ambiente saudável.** Os valores representam o intervalo escolhido, inclusive pods já removidos. Consulte a última amostra; um valor histórico não comprova disponibilidade agora.\nVolume, códigos e latência HTTP excluem live/ready/startup; requisições ativas podem incluir probes. 4xx são respostas distintas de falhas técnicas 5xx. Latência em **ms**, CPU em **cores**, memória em **MiB**; recursos alocáveis não são capacidade física.\nO seletor **Serviço** cobre HTTP, processo .NET e réplicas do Deployment selecionado, incluindo Compositor. Os demais gráficos Kubernetes mostram o cluster do ambiente; nós são recursos compartilhados. Rotas são modelos sem IDs de negócio."
           }
         },
         {
-          "title": "Última amostra da API no período (UTC)",
+          "title": "Última amostra do serviço selecionado (UTC)",
           "layout": {
             "row": 4,
             "column": 1,
@@ -37,7 +37,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT toDatetime(latest(timestamp), 'yyyy-MM-dd HH:mm:ss', timezone: 'UTC') AS 'Última amostra UTC' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND metricName = 'dotnet.process.memory.working_set' FACET `k8s.pod.name`, `k8s.pod.uid` LIMIT 100"
+                "query": "SELECT toDatetime(latest(timestamp), 'yyyy-MM-dd HH:mm:ss', timezone: 'UTC') AS 'Última amostra UTC' FROM Metric WHERE `service.name` = concat('mecanica-', {{service}}) AND `deployment.environment.name` = {{environment}} AND metricName = 'dotnet.process.memory.working_set' FACET `k8s.pod.name`, `k8s.pod.uid` LIMIT 100"
               }
             ]
           }
@@ -77,7 +77,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT count(`http.server.request.duration`) AS 'Requisições' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup'))"
+                "query": "SELECT count(`http.server.request.duration`) AS 'Requisições' FROM Metric WHERE `service.name` = concat('mecanica-', {{service}}) AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup'))"
               }
             ]
           }
@@ -97,7 +97,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT rate(count(`http.server.request.duration`), 1 minute) AS 'req/min' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup')) TIMESERIES AUTO"
+                "query": "SELECT rate(count(`http.server.request.duration`), 1 minute) AS 'req/min' FROM Metric WHERE `service.name` = concat('mecanica-', {{service}}) AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup')) TIMESERIES AUTO"
               }
             ]
           }
@@ -117,7 +117,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT 100 * filter(count(`http.server.request.duration`), WHERE `http.response.status_code` >= 500 AND `http.response.status_code` < 600) / count(`http.server.request.duration`) AS '5xx (%)' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup'))"
+                "query": "SELECT 100 * filter(count(`http.server.request.duration`), WHERE `http.response.status_code` >= 500 AND `http.response.status_code` < 600) / count(`http.server.request.duration`) AS '5xx (%)' FROM Metric WHERE `service.name` = concat('mecanica-', {{service}}) AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup'))"
               }
             ]
           }
@@ -137,7 +137,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT count(`http.server.request.duration`) AS 'Requisições' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup')) FACET `http.response.status_code` LIMIT 100"
+                "query": "SELECT count(`http.server.request.duration`) AS 'Requisições' FROM Metric WHERE `service.name` = concat('mecanica-', {{service}}) AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup')) FACET `http.response.status_code` LIMIT 100"
               }
             ]
           }
@@ -157,7 +157,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT average(`http.server.request.duration`) * 1000 AS 'Média (ms)', getField(percentile(`http.server.request.duration`, 50), '50.0') * 1000 AS 'p50 (ms)', getField(percentile(`http.server.request.duration`, 95), '95.0') * 1000 AS 'p95 (ms)' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup')) TIMESERIES AUTO"
+                "query": "SELECT average(`http.server.request.duration`) * 1000 AS 'Média (ms)', getField(percentile(`http.server.request.duration`, 50), '50.0') * 1000 AS 'p50 (ms)', getField(percentile(`http.server.request.duration`, 95), '95.0') * 1000 AS 'p95 (ms)' FROM Metric WHERE `service.name` = concat('mecanica-', {{service}}) AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup')) TIMESERIES AUTO"
               }
             ]
           }
@@ -177,7 +177,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT count(`http.server.request.duration`) AS 'Requisições', 100 * filter(count(`http.server.request.duration`), WHERE `http.response.status_code` >= 500 AND `http.response.status_code` < 600) / count(`http.server.request.duration`) AS '5xx (%)', average(`http.server.request.duration`) * 1000 AS 'Média (ms)', getField(percentile(`http.server.request.duration`, 95), '95.0') * 1000 AS 'p95 (ms)' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup')) FACET `http.request.method`, `http.route` LIMIT 100"
+                "query": "SELECT count(`http.server.request.duration`) AS 'Requisições', 100 * filter(count(`http.server.request.duration`), WHERE `http.response.status_code` >= 500 AND `http.response.status_code` < 600) / count(`http.server.request.duration`) AS '5xx (%)', average(`http.server.request.duration`) * 1000 AS 'Média (ms)', getField(percentile(`http.server.request.duration`, 95), '95.0') * 1000 AS 'p95 (ms)' FROM Metric WHERE `service.name` = concat('mecanica-', {{service}}) AND `deployment.environment.name` = {{environment}} AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup')) FACET `http.request.method`, `http.route` LIMIT 100"
               }
             ]
           }
@@ -197,7 +197,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT latest(`http.server.active_requests`) AS 'Requisições ativas' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} FACET `k8s.pod.name`, `k8s.pod.uid` LIMIT 100 TIMESERIES AUTO"
+                "query": "SELECT latest(`http.server.active_requests`) AS 'Requisições ativas' FROM Metric WHERE `service.name` = concat('mecanica-', {{service}}) AND `deployment.environment.name` = {{environment}} FACET `k8s.pod.name`, `k8s.pod.uid` LIMIT 100 TIMESERIES AUTO"
               }
             ]
           }
@@ -217,7 +217,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT latest(`dotnet.process.memory.working_set`) / 1048576 AS 'Processo (MiB)' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} FACET `k8s.pod.name`, `k8s.pod.uid` LIMIT 100 TIMESERIES AUTO"
+                "query": "SELECT latest(`dotnet.process.memory.working_set`) / 1048576 AS 'Processo (MiB)' FROM Metric WHERE `service.name` = concat('mecanica-', {{service}}) AND `deployment.environment.name` = {{environment}} FACET `k8s.pod.name`, `k8s.pod.uid` LIMIT 100 TIMESERIES AUTO"
               }
             ]
           }
@@ -237,7 +237,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT latest(`k8s.deployment.desired`) AS 'Desejadas', latest(`k8s.deployment.available`) AS 'Disponíveis' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `k8s.cluster.name` = concat('mecanica-', {{environment}}, '-eks') AND metricName IN ('k8s.deployment.desired', 'k8s.deployment.available') FACET `k8s.namespace.name`, `k8s.deployment.name` LIMIT 100"
+                "query": "SELECT latest(`k8s.deployment.desired`) AS 'Desejadas', latest(`k8s.deployment.available`) AS 'Disponíveis' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `k8s.cluster.name` = concat('mecanica-', {{environment}}, '-eks') AND metricName IN ('k8s.deployment.desired', 'k8s.deployment.available') AND `k8s.deployment.name` = {{service}} FACET `k8s.namespace.name`, `k8s.deployment.name` LIMIT 100"
               }
             ]
           }
@@ -436,6 +436,26 @@
           "rawConfiguration": {
             "text": "Condições do nó: **true=1, false=0, unknown=-1**; ausência é ausência. Readiness usa 1/0. Reinícios são o valor acumulado do container atual, não o total ocorrido no período.\nMétricas Kubernetes são coletadas a cada 30 segundos. O kubelet cobre o nó onde o Collector executa; o cluster atual tem um nó. Requests/limits ausentes não são zero. Não somar amostras ao longo do tempo para obter consumo simultâneo.\nPercentis são estimativas da distribuição HTTP recebida. O painel usa métricas, não amostragem de spans ou contagem de access logs. Não comprova saúde atual, disponibilidade ponta a ponta, capacidade sob carga ou união automática X-Ray/OTLP."
           }
+        },
+        {
+          "title": "Comparação HTTP entre os cinco serviços",
+          "layout": {
+            "row": 53,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT count(`http.server.request.duration`) AS 'Requisições', average(`http.server.request.duration`) * 1000 AS 'Média (ms)', 100 * filter(count(`http.server.request.duration`), WHERE `http.response.status_code` >= 500 AND `http.response.status_code` < 600) / count(`http.server.request.duration`) AS '5xx (%)' FROM Metric WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ('mecanica-atendimento', 'mecanica-os', 'mecanica-catalogo-estoque', 'mecanica-pagamento', 'mecanica-compositor') AND (`http.route` IS NULL OR `http.route` NOT IN ('health/live', 'health/ready', 'health/startup', '/health/live', '/health/ready', '/health/startup')) FACET `service.name` LIMIT 5"
+              }
+            ]
+          }
         }
       ]
     }
@@ -462,6 +482,42 @@
         {
           "title": "prd",
           "value": "prd"
+        }
+      ]
+    },
+    {
+      "name": "service",
+      "title": "Serviço HTTP / Deployment",
+      "type": "ENUM",
+      "isMultiSelection": false,
+      "replacementStrategy": "STRING",
+      "defaultValues": [
+        {
+          "value": {
+            "string": "os"
+          }
+        }
+      ],
+      "items": [
+        {
+          "title": "atendimento",
+          "value": "atendimento"
+        },
+        {
+          "title": "os",
+          "value": "os"
+        },
+        {
+          "title": "catalogo-estoque",
+          "value": "catalogo-estoque"
+        },
+        {
+          "title": "pagamento",
+          "value": "pagamento"
+        },
+        {
+          "title": "compositor",
+          "value": "compositor"
         }
       ]
     }
