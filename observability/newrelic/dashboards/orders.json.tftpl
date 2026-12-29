@@ -1,11 +1,11 @@
 {
   "name": "Mecânica — Ordens de serviço",
-  "description": "Volume, durações concluídas e falhas de OS por ambiente. Definição persistente em GerenciamentoMecanicaInfraestrutura/observability/newrelic.",
+  "description": "Etapas e transições da OS, espera por versão de orçamento e investigação técnica por UUID. OS e Pagamento são as fontes proprietárias.",
   "permissions": "PUBLIC_READ_ONLY",
   "pages": [
     {
       "name": "Ordens de serviço",
-      "description": "Indicadores históricos de negócio no período selecionado.",
+      "description": "Entradas em estados e intervalos concluídos da OS; estoque atual é consultado no serviço proprietário.",
       "widgets": [
         {
           "title": "Como interpretar as ordens de serviço",
@@ -19,7 +19,7 @@
             "id": "viz.markdown"
           },
           "rawConfiguration": {
-            "text": "## Ordens de serviço\nSelecione **hom** ou **prd** e o período global; sugestão: **sete dias**. Os dias usam **America/Sao_Paulo**; início e fim podem conter dias parciais. O filtro é de visualização, não de autorização.\nDurações em **minutos**, calculadas pelas amostras concluídas de todas as réplicas. Ausência de amostra não vira duração zero; uma duração realmente zero é válida. Contadores podem retornar zero mesmo sem coleta: confira a última amostra.\nEstes indicadores não mostram OSs abertas ou o estado atual dos cadastros. Última amostra antiga não comprova coleta ou disponibilidade atuais."
+            "text": "## Ordens de serviço\nSelecione **hom** ou **prd** e o período global; sugestão: **sete dias**. Os dias usam **America/Sao_Paulo**; início e fim podem conter dias parciais. O filtro é de visualização, não de autorização.\nDurações em **minutos**, calculadas pelas amostras concluídas de todas as réplicas. Ausência de amostra não vira duração zero; uma duração realmente zero é válida. Contadores podem retornar zero mesmo sem coleta: confira a última amostra.\nEstes indicadores não mostram OSs abertas ou o estado atual dos cadastros. Última amostra antiga não comprova coleta ou disponibilidade atuais.\n**Fonte distribuída: mecanica-os.** Entradas em estado não representam estoque atual. Use o serviço de OS/SQL para estado autoritativo. Recusa de orçamento encerra o fluxo e não produz duração de entrega. O campo UUID só filtra as tabelas de investigação."
           }
         },
         {
@@ -37,7 +37,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT toDatetime(latest(timestamp), 'yyyy-MM-dd HH:mm:ss', timezone: 'UTC') AS 'Última amostra UTC' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND metricName IN ('mecanica.orders.created', 'mecanica.orders.stage.duration', 'mecanica.orders.service.duration', 'mecanica.orders.processing.failures', 'mecanica.orders.telemetry.failures') FACET metricName LIMIT 5"
+                "query": "SELECT toDatetime(latest(timestamp), 'yyyy-MM-dd HH:mm:ss', timezone: 'UTC') AS 'Última amostra UTC' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND metricName IN ('mecanica.orders.created', 'mecanica.orders.stage.duration', 'mecanica.orders.service.duration', 'mecanica.operations.technical_failures', 'mecanica.orders.telemetry.failures') FACET metricName LIMIT 5"
               }
             ]
           }
@@ -57,7 +57,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT sum(`mecanica.orders.created`) AS 'Criações' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}}"
+                "query": "SELECT sum(`mecanica.orders.created`) AS 'Criações' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}}"
               }
             ]
           }
@@ -77,7 +77,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT sum(`mecanica.orders.created`) AS 'Criações' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} FACET dateOf(timestamp) LIMIT MAX WITH TIMEZONE 'America/Sao_Paulo'"
+                "query": "SELECT sum(`mecanica.orders.created`) AS 'Criações' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} FACET dateOf(timestamp) LIMIT MAX WITH TIMEZONE 'America/Sao_Paulo'"
               }
             ]
           }
@@ -97,7 +97,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)', count(`mecanica.orders.stage.duration`) AS 'Amostras concluídas' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND stage = 'diagnosis'"
+                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)', count(`mecanica.orders.stage.duration`) AS 'Amostras concluídas' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND stage = 'diagnosis'"
               }
             ]
           }
@@ -117,7 +117,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND stage = 'diagnosis' TIMESERIES AUTO"
+                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND stage = 'diagnosis' TIMESERIES AUTO"
               }
             ]
           }
@@ -137,7 +137,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)', count(`mecanica.orders.stage.duration`) AS 'Amostras concluídas' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND stage = 'execution'"
+                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)', count(`mecanica.orders.stage.duration`) AS 'Amostras concluídas' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND stage = 'execution'"
               }
             ]
           }
@@ -157,7 +157,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND stage = 'execution' TIMESERIES AUTO"
+                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND stage = 'execution' TIMESERIES AUTO"
               }
             ]
           }
@@ -177,7 +177,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)', count(`mecanica.orders.stage.duration`) AS 'Amostras concluídas' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND stage = 'delivery_wait' AND `completion.reason` = 'service_completed'"
+                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)', count(`mecanica.orders.stage.duration`) AS 'Amostras concluídas' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND stage = 'delivery_wait' AND `completion.reason` = 'service_completed'"
               }
             ]
           }
@@ -197,47 +197,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND stage = 'delivery_wait' AND `completion.reason` = 'service_completed' TIMESERIES AUTO"
-              }
-            ]
-          }
-        },
-        {
-          "title": "Espera pela entrega — orçamento recusado",
-          "layout": {
-            "row": 19,
-            "column": 1,
-            "width": 6,
-            "height": 3
-          },
-          "visualization": {
-            "id": "viz.table"
-          },
-          "rawConfiguration": {
-            "nrqlQueries": [
-              {
-                "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)', count(`mecanica.orders.stage.duration`) AS 'Amostras concluídas' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND stage = 'delivery_wait' AND `completion.reason` = 'budget_rejected'"
-              }
-            ]
-          }
-        },
-        {
-          "title": "Espera pela entrega — orçamento recusado (min)",
-          "layout": {
-            "row": 19,
-            "column": 7,
-            "width": 6,
-            "height": 3
-          },
-          "visualization": {
-            "id": "viz.line"
-          },
-          "rawConfiguration": {
-            "nrqlQueries": [
-              {
-                "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} AND stage = 'delivery_wait' AND `completion.reason` = 'budget_rejected' TIMESERIES AUTO"
+                "query": "SELECT average(`mecanica.orders.stage.duration`) / 60 AS 'Média (min)' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND stage = 'delivery_wait' AND `completion.reason` = 'service_completed' TIMESERIES AUTO"
               }
             ]
           }
@@ -245,7 +205,7 @@
         {
           "title": "Serviço completo — média e serviços medidos",
           "layout": {
-            "row": 22,
+            "row": 19,
             "column": 1,
             "width": 6,
             "height": 3
@@ -257,7 +217,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.service.duration`) / 60 AS 'Média (min)', count(`mecanica.orders.service.duration`) AS 'Serviços medidos' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}}"
+                "query": "SELECT average(`mecanica.orders.service.duration`) / 60 AS 'Média (min)', count(`mecanica.orders.service.duration`) AS 'Serviços medidos' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}}"
               }
             ]
           }
@@ -265,7 +225,7 @@
         {
           "title": "Serviço completo — evolução da média (min)",
           "layout": {
-            "row": 22,
+            "row": 19,
             "column": 7,
             "width": 6,
             "height": 3
@@ -277,7 +237,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT average(`mecanica.orders.service.duration`) / 60 AS 'Média (min)' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} TIMESERIES AUTO"
+                "query": "SELECT average(`mecanica.orders.service.duration`) / 60 AS 'Média (min)' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} TIMESERIES AUTO"
               }
             ]
           }
@@ -285,7 +245,7 @@
         {
           "title": "Falhas técnicas de processamento por operação",
           "layout": {
-            "row": 25,
+            "row": 22,
             "column": 1,
             "width": 6,
             "height": 3
@@ -297,7 +257,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT sum(`mecanica.orders.processing.failures`) AS 'Falhas HTTP 500' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}} FACET operation LIMIT MAX"
+                "query": "SELECT sum(`mecanica.operations.technical_failures`) AS 'Falhas técnicas observadas' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND operation IN ('order.request', 'order.transition') FACET operation LIMIT 10"
               }
             ]
           }
@@ -305,7 +265,7 @@
         {
           "title": "Falhas de medição após o commit",
           "layout": {
-            "row": 25,
+            "row": 22,
             "column": 7,
             "width": 6,
             "height": 3
@@ -317,7 +277,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT sum(`mecanica.orders.telemetry.failures`) AS 'Falhas de medição' FROM Metric WHERE `service.name` = 'mecanica-api' AND `deployment.environment.name` = {{environment}}"
+                "query": "SELECT sum(`mecanica.orders.telemetry.failures`) AS 'Falhas de medição' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}}"
               }
             ]
           }
@@ -325,7 +285,7 @@
         {
           "title": "Definições e limites das medições",
           "layout": {
-            "row": 28,
+            "row": 25,
             "column": 1,
             "width": 12,
             "height": 4
@@ -334,7 +294,188 @@
             "id": "viz.markdown"
           },
           "rawConfiguration": {
-            "text": "**Diagnóstico:** InDiagnosis → WaitingForApproval. **Execução:** InExecution → Finished/ServiceCompleted. **Espera pela entrega:** Finished → Delivered, separando serviço concluído de orçamento recusado. **Serviço completo:** abertura (Received) → Finished/ServiceCompleted, sem aguardar entrega ou incluir recusa. Não somar médias de etapas para obter o total.\nCriações confirmadas não são descontadas por recusa ou exclusão posterior. Amostras são intervalos concluídos, não o número atual de OSs em um estado. Falhas de processamento contam respostas HTTP 500; falhas de medição ocorrem após o commit e não significam falha da operação persistida.\nA data corresponde à janela agregada da métrica; janelas OTLP podem atravessar meia-noite. **O histórico SQL é a referência exata pela data do acontecimento**, com início inclusivo e fim exclusivo. Há possíveis perdas, lacunas e duplicações, sem backfill, reconciliação automática ou garantia de entrega única. Notificações e integrações pertencem a outro dashboard."
+            "text": "**Diagnóstico:** InDiagnosis → WaitingForQuote/DiagnosisCompleted. **Execução:** InExecution → WaitingForPayment/ServiceCompleted. **Espera de entrega:** WaitingForDelivery/PaymentConfirmed → Delivered/VehicleDelivered. **Serviço completo:** Received → ServiceCompleted, excluindo pagamento e entrega. Recusa do orçamento encerra o fluxo e não gera amostra de execução, serviço completo ou entrega. Não somar médias das etapas.\nEntradas em estado são transições confirmadas, não estoque atual. A tabela por UUID mostra o último estado **observado dentro da janela**, não uma consulta autoritativa ao banco. Falhas técnicas operacionais e falhas locais de medição são sinais distintos; não somar as duas séries.\nHistórico e estado do serviço proprietário são as fontes de verdade. Métricas e logs podem ter perdas, lacunas e duplicações, sem backfill ou garantia de entrega única. O horário occurred_at é o da ocorrência persistida; ordenar a história pela sequência. O timestamp da métrica é de coleta e pode atravessar meia-noite."
+          }
+        },
+        {
+          "title": "Entradas confirmadas em estados no período",
+          "layout": {
+            "row": 29,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.bar"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sum(`mecanica.orders.transitions`) AS 'Entradas' FROM Metric WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} FACET status, stage LIMIT 30"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Último estado observado por OS — não é inventário atual",
+          "layout": {
+            "row": 33,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT latest(new_status) AS 'Estado observado', latest(sequence) AS 'Sequência observada', latest(occurred_at) AS 'Ocorrência UTC' FROM Log WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND new_status IS NOT NULL AND order_id = {{order_id}} FACET order_id LIMIT 10"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Transições da OS selecionada — ordenar por sequence",
+          "layout": {
+            "row": 37,
+            "column": 1,
+            "width": 12,
+            "height": 5
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sequence, previous_status, new_status, reason, stage, occurred_at, message_id, operation_id, quote_version, trace_id, span_id, `trace.id`, `span.id` FROM Log WHERE `service.name` = 'mecanica-os' AND `deployment.environment.name` = {{environment}} AND order_id = {{order_id}} AND new_status IS NOT NULL LIMIT 100"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Espera de orçamento",
+      "description": "Coleta global de versões e decisões por resultado, separada por réplica para avaliar atualidade.",
+      "widgets": [
+        {
+          "title": "Como interpretar a espera por versão",
+          "layout": {
+            "row": 1,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.markdown"
+          },
+          "rawConfiguration": {
+            "text": "Gauges globais de **mecanica-pagamento**: cada réplica pode medir as mesmas versões; **não somar**. Compare volume e idade com a defasagem e o horário UTC da última amostra de cada Pod. Dados com mais de 90 s de defasagem suprimem volume/idade. Ausência não significa zero. Duração de decisão é por versão e resultado, não duração HTTP. UUID afeta apenas a investigação."
+          }
+        },
+        {
+          "title": "Versões aguardando por réplica — não somar",
+          "layout": {
+            "row": 5,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT latest(`mecanica.quotes.awaiting.count`) AS 'Versões aguardando', latest(`mecanica.quotes.awaiting.oldest.age`) AS 'Mais antiga (s)', latest(`mecanica.quotes.awaiting.snapshot.age`) AS 'Defasagem (s)' FROM Metric WHERE `service.name` = 'mecanica-pagamento' AND `deployment.environment.name` = {{environment}} FACET `k8s.pod.name`, `k8s.pod.uid` LIMIT 100"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Última amostra dos gauges por réplica (UTC)",
+          "layout": {
+            "row": 9,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT toDatetime(latest(timestamp), 'yyyy-MM-dd HH:mm:ss', timezone: 'UTC') AS 'Amostra UTC' FROM Metric WHERE `service.name` = 'mecanica-pagamento' AND `deployment.environment.name` = {{environment}} AND metricName IN ('mecanica.quotes.awaiting.count', 'mecanica.quotes.awaiting.oldest.age', 'mecanica.quotes.awaiting.snapshot.age') FACET metricName, `k8s.pod.name`, `k8s.pod.uid` LIMIT 100"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Tempo até decisão por resultado (s)",
+          "layout": {
+            "row": 13,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT average(`mecanica.quotes.decision.wait.duration`) AS 'Média (s)', percentile(`mecanica.quotes.decision.wait.duration`, 95) AS 'p95 (s)', count(`mecanica.quotes.decision.wait.duration`) AS 'Decisões medidas' FROM Metric WHERE `service.name` = 'mecanica-pagamento' AND `deployment.environment.name` = {{environment}} FACET outcome LIMIT 3"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Falhas de observação do orçamento",
+          "layout": {
+            "row": 17,
+            "column": 1,
+            "width": 12,
+            "height": 4
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT sum(`mecanica.quotes.telemetry.failures`) AS 'Falhas' FROM Metric WHERE `service.name` = 'mecanica-pagamento' AND `deployment.environment.name` = {{environment}} FACET operation LIMIT 5"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Decisões da OS selecionada por versão",
+          "layout": {
+            "row": 21,
+            "column": 1,
+            "width": 12,
+            "height": 5
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountId": ${account_id},
+                "query": "SELECT quote_version, issued_at, decided_at, wait_seconds, outcome, operation_id, `trace.id`, `span.id`, trace_id, span_id FROM Log WHERE `service.name` = 'mecanica-pagamento' AND `deployment.environment.name` = {{environment}} AND order_id = {{order_id}} AND quote_version IS NOT NULL AND decided_at IS NOT NULL LIMIT 100"
+              }
+            ]
           }
         }
       ]
@@ -362,6 +503,20 @@
         {
           "title": "prd",
           "value": "prd"
+        }
+      ]
+    },
+    {
+      "name": "order_id",
+      "title": "UUID da OS para investigação",
+      "type": "STRING",
+      "isMultiSelection": false,
+      "replacementStrategy": "STRING",
+      "defaultValues": [
+        {
+          "value": {
+            "string": "00000000-0000-0000-0000-000000000000"
+          }
         }
       ]
     }

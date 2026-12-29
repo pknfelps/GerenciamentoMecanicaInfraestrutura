@@ -1,14 +1,14 @@
 # Dashboards e alertas — New Relic
 
-Unidade Terraform persistente para três dashboards e cinco alertas, independente do descarte AWS. Terraform 1.15.9, provider newrelic/newrelic 3.99.3, região New Relic US, workspace default e backend shared/newrelic/terraform.tfstate.
+Unidade Terraform persistente para três dashboards, seis grupos de alertas ativos e um grupo histórico desativado, independente do descarte AWS. Terraform 1.15.9, provider newrelic/newrelic 3.99.3, região New Relic US, workspace default e backend shared/newrelic/terraform.tfstate.
 
 ## Dashboards
 
 | Dashboard | Conteúdo |
 |---|---|
-| [Operação da API e Kubernetes](dashboards/operations.json.tftpl) | Requisições/latência/5xx, processos, pods/containers, réplicas, CPU/memória e uptime |
-| [Ordens de serviço](dashboards/orders.json.tftpl) | Volume diário, durações por etapa, serviço completo e falhas de processamento/medição |
-| [Integrações e autenticação](dashboards/integrations.json.tftpl) | Código/JWT, login interno, notificações e acessos PostgreSQL/SSM/Secrets; Gateway/Lambda/RDS via CloudWatch |
+| [Operação da API e Kubernetes](dashboards/operations.json.tftpl) | HTTP dos cinco serviços, latência/5xx, processo e réplicas selecionados; recursos Kubernetes do ambiente |
+| [Ordens de serviço](dashboards/orders.json.tftpl) | Criações, transições e marcos distribuídos; espera e decisão por versão de orçamento; investigação por UUID |
+| [Integrações e autenticação](dashboards/integrations.json.tftpl) | Página existente de autenticação/CloudWatch e nova aba Mensageria: filas, DLQs, falhas, retentativas, compensações, Mercado Pago e e-mail |
 
 Cada dashboard possui seleção única hom/prd. O filtro é de visualização, não autorização. PUBLIC_READ_ONLY restringe edição; prevent_destroy protege os dashboards no Terraform.
 
@@ -43,11 +43,11 @@ Um destino EMAIL compartilhado; canais/workflows próprios filtram o ID exato da
 
 ## Alerta de processamento de OS
 
-[orders-alerts.tf](orders-alerts.tf): soma de mecanica.orders.processing.failures >=1 em janela de 300 s, event_timer de 60 s e AT_LEAST_ONCE. Conta falha técnica HTTP de OS; negativas de negócio/cancelamento do cliente ficam fora.
+[orders-alerts.tf](orders-alerts.tf): soma de mecanica.operations.technical_failures >=1, restrita a mecanica-os/order.request/technical_failure, em janela de 300 s, event_timer de 60 s e AT_LEAST_ONCE. Conta falha técnica HTTP de OS; negativas de negócio/cancelamento do cliente ficam fora.
 
 ## Alerta de notificação de OS
 
-[order-notification-alerts.tf](order-notification-alerts.tf): soma de mecanica.orders.notifications com outcome=failure >=1 em 300 s, event_timer de 60 s e AT_LEAST_ONCE. Inclui consultas/montagem/envio e não desfaz o commit da OS.
+[order-notification-alerts.tf](order-notification-alerts.tf): condição histórica desativada (enabled=false) na REQ-10-10. O esgotamento distribuído usa FAILED da outbox e DLQ de e-mail. A consulta histórica preservada usa soma de mecanica.orders.notifications com outcome=failure >=1 em 300 s, event_timer de 60 s e AT_LEAST_ONCE. Inclui consultas/montagem/envio e não desfaz o commit da OS.
 
 No modo atual smtp, API/auth invocam EmailFunction e SMTP4dev captura a mensagem; sucesso não comprova entrega externa. Registros históricos simulated representam somente conclusão da simulação.
 
@@ -61,7 +61,7 @@ No modo atual smtp, API/auth invocam EmailFunction e SMTP4dev captura a mensagem
 
 ## Alerta de API sem réplica disponível
 
-[api-availability-alerts.tf](api-availability-alerts.tf): max(k8s.deployment.available) <1 no Deployment default/deploy-gerenciamento-api. Janelas de 60 s, event_flow com atraso de 60 s e ALL por 120 s. Uma réplica disponível dentro da janela impede classificá-la como inteiramente sem réplicas.
+[api-availability-alerts.tf](api-availability-alerts.tf): max(k8s.deployment.available) <1, por namespace/Deployment de Atendimento, OS, Catálogo e Estoque, Pagamento e Compositor, no cluster do ambiente. Janelas de 60 s, event_flow com atraso de 60 s e ALL por 120 s. Uma réplica disponível dentro da janela impede classificá-la como inteiramente sem réplicas.
 
 Escala intencional para zero também pode disparar; manutenção planejada exige silenciamento manual. Exclusão do Deployment/coleta pode produzir ausência, não uma medição de zero.
 
@@ -70,3 +70,11 @@ Escala intencional para zero também pode disparar; manutenção planejada exige
 Kubeletstats acompanha somente o nó onde o Collector executa. Logs Gateway podem ter lacunas/duplicações e retomam cinco minutos por inicialização, sem checkpoint persistente. Tracing W3C e X-Ray são caminhos separados. Contadores podem retornar zero sem coleta; ausência de alerta não comprova saúde.
 
 Os dashboards e alertas usam sinais existentes; não criam tráfego, carga ou ações de recuperação. [Fontes e semântica](https://github.com/pknfelps/GerenciamentoMecanicaSistema/blob/develop/docs/arquitetura/rfcs/003-DADOS-E-OBSERVABILIDADE.md).
+
+## Ampliação dos painéis — REQ-10-09
+
+O [guia de filtros, contratos e aceite](DASHBOARDS.md) descreve os indicadores distribuídos e as limitações das consultas. A configuração preserva as três entidades Terraform e o fluxo persistente existente. Validações locais aprovadas: 98 testes operacionais, um teste Terraform mockado, validate/fmt e actionlint. A publicação e as provas de dados/amostras nos painéis permanecem para o próximo Hom.
+
+## Disponibilidade e falhas definitivas — REQ-10-10
+
+O [runbook de alertas](ALERTS.md) detalha os seis grupos ativos, a condição histórica desativada, os gatilhos DLQ/FAILED e a política de ausência. O destino EMAIL existente é reutilizado; os novos workflows filtram apenas sua própria policy e respeitam silenciamentos. A preparação local passou em quatro testes Terraform mockados e 98 testes operacionais, sem falhos/ignorados. Publicação e provas reais de incidente/ausência permanecem pendentes de Hom.
