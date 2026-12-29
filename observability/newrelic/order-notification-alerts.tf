@@ -12,13 +12,14 @@ resource "newrelic_nrql_alert_condition" "orders_notifications" {
   type       = "static"
   name       = "Mecânica — ${each.key} — Falha de notificação de OS"
   description = join(" ", [
-    "Pelo menos uma falha no fluxo de notificação de OS em cinco minutos no ambiente ${each.key}, incluindo consultas, montagem e envio.",
+    "Condição histórica da Fase 3 desativada. O fluxo distribuído usa FAILED da outbox e a DLQ de e-mail; não alertar a cada falha transitória de SMTP.",
     "Em hom/prd, a API invoca a EmailFunction, que transmite ao SMTP4dev privado; sucesso em mode=smtp significa captura, sem entrega externa ao destinatário. Registros históricos em mode=simulated representam somente simulação.",
     "A falha tratada da notificação não desfaz a operação persistida da OS.",
     "Encerramento após dez minutos sem pontos indica ausência de sinal, não recuperação, entrega posterior ou reprocessamento."
   ])
   runbook_url = "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/blob/main/observability/newrelic/README.md#alerta-de-notificação-de-os"
-  enabled     = true
+  # Historical Fase 3 signal. Distributed failures are covered by outbox FAILED and email DLQ.
+  enabled = false
 
   nrql {
     query = <<-NRQL

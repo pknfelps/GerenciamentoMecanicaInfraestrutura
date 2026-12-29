@@ -69,11 +69,26 @@ output "node_memory_alert_condition_ids" {
 }
 
 output "api_availability_alert_policy_id" {
-  description = "ID da policy da API sem réplica disponível."
+  description = "ID da policy de serviços sem réplica disponível; chave de output preservada."
   value       = newrelic_alert_policy.api_availability.id
 }
 
 output "api_availability_alert_condition_ids" {
-  description = "IDs das condições da API sem réplica disponível por ambiente."
+  description = "IDs das condições por ambiente; cada condição separa os cinco workloads por facetas."
   value       = { for environment, condition in newrelic_nrql_alert_condition.api_availability : environment => condition.id }
+}
+
+output "messaging_alert_policy_ids" {
+  description = "IDs das policies de mensagem visível em DLQ e entradas em FAILED."
+  value       = { for key, policy in newrelic_alert_policy.messaging : key => policy.id }
+}
+
+output "dlq_visible_alert_condition_ids" {
+  description = "IDs por ambiente; QueueName separa as quatro DLQs."
+  value       = { for environment, condition in newrelic_nrql_alert_condition.dlq_visible : environment => condition.id }
+}
+
+output "terminal_failure_alert_condition_ids" {
+  description = "IDs por ambiente; facetas separam os proprietários e operações que chegaram a FAILED."
+  value       = { for environment, condition in newrelic_nrql_alert_condition.terminal_failures : environment => condition.id }
 }
