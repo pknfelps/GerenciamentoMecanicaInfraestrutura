@@ -633,7 +633,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT max(`amazonaws.com/AWS/SQS/ApproximateAgeOfOldestMessage`) AS 'Idade (s)' FROM Metric WHERE `cloud.account.id` = '121754142617' AND `cloud.region` = 'us-east-1' AND `deployment.environment.name` = {{environment}} AND Namespace = 'AWS/SQS' AND stat = 'Maximum' AND QueueName IN (concat('mecanica-', {{environment}}, '-', {{queue}}), concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq')) FACET QueueName TIMESERIES AUTO"
+                "query": "SELECT max(`amazonaws.com/AWS/SQS/ApproximateAgeOfOldestMessage`) AS 'Idade (s)' FROM Metric WHERE `cloud.account.id` = '121754142617' AND `cloud.region` = 'us-east-1' AND `deployment.environment.name` = {{environment}} AND Namespace = 'AWS/SQS' AND stat = 'Maximum' AND (QueueName = concat('mecanica-', {{environment}}, '-', {{queue}}) OR QueueName = concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq')) FACET QueueName TIMESERIES AUTO"
               }
             ]
           }
@@ -673,7 +673,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT toDatetime(latest(timestamp), 'yyyy-MM-dd HH:mm:ss', timezone: 'UTC') AS 'Amostra UTC' FROM Metric WHERE `cloud.account.id` = '121754142617' AND `cloud.region` = 'us-east-1' AND `deployment.environment.name` = {{environment}} AND Namespace = 'AWS/SQS' AND stat = 'Maximum' AND metricName IN ('amazonaws.com/AWS/SQS/ApproximateAgeOfOldestMessage', 'amazonaws.com/AWS/SQS/ApproximateNumberOfMessagesVisible') AND QueueName IN (concat('mecanica-', {{environment}}, '-', {{queue}}), concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq')) FACET QueueName, metricName LIMIT 12"
+                "query": "SELECT toDatetime(latest(timestamp), 'yyyy-MM-dd HH:mm:ss', timezone: 'UTC') AS 'Amostra UTC' FROM Metric WHERE `cloud.account.id` = '121754142617' AND `cloud.region` = 'us-east-1' AND `deployment.environment.name` = {{environment}} AND Namespace = 'AWS/SQS' AND stat = 'Maximum' AND metricName IN ('amazonaws.com/AWS/SQS/ApproximateAgeOfOldestMessage', 'amazonaws.com/AWS/SQS/ApproximateNumberOfMessagesVisible') AND (QueueName = concat('mecanica-', {{environment}}, '-', {{queue}}) OR QueueName = concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq')) FACET QueueName, metricName LIMIT 12"
               }
             ]
           }
@@ -853,7 +853,7 @@
             "nrqlQueries": [
               {
                 "accountId": ${account_id},
-                "query": "SELECT `trace.id`, `span.id`, name, `service.name`, message_id, operation_id, operation, outcome FROM Span WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) AND order_id = {{order_id}} LIMIT 100"
+                "query": "SELECT `trace.id`, id, name, `service.name`, message_id, operation_id, operation, outcome FROM Span WHERE `deployment.environment.name` = {{environment}} AND `service.name` IN ({{services}}) AND order_id = {{order_id}} LIMIT 100"
               }
             ]
           }

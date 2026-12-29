@@ -132,6 +132,51 @@ class DashboardContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'wrong account'):
             validate_dashboards(self.dashboards, 42)
 
+    def test_sqs_selection_keeps_the_dlq_inside_the_same_environment_boundary(self):
+        queries = [item['query'] for item in self.queries('integrations', 'Mensageria')]
+        pair_queries = [sql for sql in queries if 'ApproximateAgeOfOldestMessage' in sql and 'QueueName = concat' in sql]
+        self.assertEqual(len(pair_queries), 2)
+        for sql in pair_queries:
+            with self.subTest(query=sql):
+                self.assertIn("AND (QueueName = concat('mecanica-', {{environment}}, '-', {{queue}}) OR QueueName = concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq'))", sql)
+                self.assertIn("`cloud.account.id` = '121754142617'", sql)
+                self.assertIn("`cloud.region` = 'us-east-1'", sql)
+                self.assertIn('`deployment.environment.name` = {{environment}}', sql)
+                self.assertIn("stat = 'Maximum'", sql)
+
+    def test_rejects_the_two_sqs_in_concat_queries_observed_in_hom(self):
+        fixed = "(QueueName = concat('mecanica-', {{environment}}, '-', {{queue}}) OR QueueName = concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq'))"
+        broken = "QueueName IN (concat('mecanica-', {{environment}}, '-', {{queue}}), concat('mecanica-', {{environment}}, '-', {{queue}}, '-dlq'))"
+        affected = [item for item in self.queries('integrations', 'Mensageria') if fixed in item['query']]
+        self.assertEqual(len(affected), 2)
+        for query in affected:
+            original = query['query']
+            with self.subTest(query=original):
+                query['query'] = original.replace(fixed, broken)
+                with self.assertRaisesRegex(ValueError, 'concat is unsupported inside IN'):
+                    validate_dashboards(self.dashboards, 42)
+            query['query'] = original
+
+    def test_span_identity_uses_id_while_logs_keep_their_normalized_span_id(self):
+        queries = [item['query'] for item in self.queries('integrations', 'Mensageria')]
+        spans = [sql for sql in queries if 'FROM Span' in sql]
+        logs = [sql for sql in queries if 'FROM Log' in sql]
+        self.assertEqual(len(spans), 1)
+        self.assertIn('`trace.id`, id, name', spans[0])
+        self.assertNotIn('`span.id`', spans[0])
+        self.assertTrue(any('`span.id`' in sql for sql in logs))
+        validate_dashboards(self.dashboards, 42)
+
+    def test_rejects_an_unknown_or_missing_span_identifier(self):
+        query = next(item for item in self.queries('integrations', 'Mensageria') if 'FROM Span' in item['query'])
+        original = query['query']
+        for replacement, message in [('`span.id`, name', 'Span identifier is id'), ('name', 'missing Span id')]:
+            with self.subTest(replacement=replacement):
+                query['query'] = original.replace('id, name', replacement)
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_dashboards(self.dashboards, 42)
+        query['query'] = original
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -78,6 +78,9 @@ def validate_dashboards(dashboards, account_id=1):
                     sql = query['query']
                     require(query.get('accountId') == account_id, label + ': wrong account binding.')
                     require(set(VARIABLE.findall(sql)) <= set(by_name), label + ': undefined variable.')
+                    # Known runtime incompatibility; this is not a general NRQL parser.
+                    require(not re.search(r'\bIN\s*\(\s*concat\s*\(', sql, re.IGNORECASE),
+                            label + ': concat is unsupported inside IN; use equality predicates.')
                     require('`deployment.environment.name` = {{environment}}' in sql, label + ': missing environment filter.')
                     if re.search(r'\bFROM\s+Metric\b', sql, re.IGNORECASE):
                         require(not CASE_IDS.search(sql), label + ': business ID in metric query.')
@@ -97,6 +100,11 @@ def validate_dashboards(dashboards, account_id=1):
                             require('`service.name` IN ({{services}})' in sql, label + ': missing service selection.')
                     else:
                         require(re.search(r'\bFROM\s+(Log|Span)\b', sql, re.IGNORECASE), label + ': unsupported data source.')
+                        span_projection = re.search(r'\bSELECT\s+(.+?)\s+FROM\s+Span\b', sql, re.IGNORECASE)
+                        if span_projection:
+                            columns = [column.strip().strip('`') for column in span_projection[1].split(',')]
+                            require('span.id' not in columns, label + ': Span identifier is id, not span.id.')
+                            require('id' in columns, label + ': missing Span id projection.')
                         if name == 'orders' or page['name'] == 'Mensageria':
                             require('order_id = {{order_id}}' in sql, label + ': missing case selector.')
         report['dashboards'][name] = {'pages': len(pages), 'widgets': sum(len(page['widgets']) for page in pages), 'queries': query_count}
