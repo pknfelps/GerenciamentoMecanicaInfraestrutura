@@ -5,7 +5,7 @@ locals {
     os               = "os"
     catalogo-estoque = "catalogo-estoque"
     pagamento        = "pagamento"
-    compositor       = "os"
+    compositor       = "compositor"
   }
   alert_workload_predicates = [
     for deployment, namespace in local.alert_workloads :

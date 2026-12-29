@@ -35,7 +35,7 @@ run "infrastructure_and_sync_os_contract" {
 
   assert {
     condition = tomap(local.alert_workloads) == tomap({
-      atendimento = "atendimento", os = "os", catalogo-estoque = "catalogo-estoque", pagamento = "pagamento", compositor = "os"
+      atendimento = "atendimento", os = "os", catalogo-estoque = "catalogo-estoque", pagamento = "pagamento", compositor = "compositor"
     })
     error_message = "Availability must monitor the exact five namespace/Deployment pairs."
   }
@@ -91,6 +91,31 @@ run "infrastructure_and_sync_os_contract" {
     condition     = alltrue([for condition in values(newrelic_nrql_alert_condition.orders_notifications) : !condition.enabled])
     error_message = "The historical notification condition must not alert on an obsolete monolith signal."
   }
+}
+
+# Independent of alert_workloads: inspect each generated query directly.
+# Compositor belongs to the OS repository, but has its own Kubernetes namespace.
+run "availability_namespace_regression" {
+  command = plan
+
+  assert {
+    condition = (
+      strcontains(newrelic_nrql_alert_condition.api_availability["hom"].nrql[0].query, "(`k8s.namespace.name` = 'compositor' AND `k8s.deployment.name` = 'compositor')") &&
+      !strcontains(newrelic_nrql_alert_condition.api_availability["hom"].nrql[0].query, "(`k8s.namespace.name` = 'os' AND `k8s.deployment.name` = 'compositor')") &&
+      length(regexall("`k8s.deployment.name` =", newrelic_nrql_alert_condition.api_availability["hom"].nrql[0].query)) == 5
+    )
+    error_message = "Hom availability must select compositor/compositor, never os/compositor, among exactly five workload pairs."
+  }
+
+  assert {
+    condition = (
+      strcontains(newrelic_nrql_alert_condition.api_availability["prd"].nrql[0].query, "(`k8s.namespace.name` = 'compositor' AND `k8s.deployment.name` = 'compositor')") &&
+      !strcontains(newrelic_nrql_alert_condition.api_availability["prd"].nrql[0].query, "(`k8s.namespace.name` = 'os' AND `k8s.deployment.name` = 'compositor')") &&
+      length(regexall("`k8s.deployment.name` =", newrelic_nrql_alert_condition.api_availability["prd"].nrql[0].query)) == 5
+    )
+    error_message = "Prd availability must select compositor/compositor, never os/compositor, among exactly five workload pairs."
+  }
+
 }
 
 run "native_dlq_and_terminal_failure_contract" {
