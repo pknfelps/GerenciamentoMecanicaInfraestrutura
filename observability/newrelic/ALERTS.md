@@ -15,7 +15,9 @@ Cada grupo possui uma condição para Hom e outra para Prd. São seis grupos ati
 | DLQ | Máximo de `AWS/SQS/ApproximateNumberOfMessagesVisible`, stat=Maximum, por QueueName | Pelo menos uma mensagem visível em janela de 60 s, event_timer de 60 s. |
 | FAILED | Soma de `mecanica.operations.terminal_failures`, state=FAILED/outcome=failed, por serviço/operação | Pelo menos uma entrada confirmada em janela de 300 s, event_timer de 60 s. |
 
-Os cinco pares de disponibilidade são: atendimento/atendimento, os/os, catalogo-estoque/catalogo-estoque, pagamento/pagamento e **os/compositor**. A consulta não usa curingas nem o antigo default/deploy-gerenciamento-api. O endereço Terraform `api_availability` e seus outputs são preservados. A policy passa a separar incidentes por condição e alvo.
+Os cinco pares de disponibilidade são: atendimento/atendimento, os/os, catalogo-estoque/catalogo-estoque, pagamento/pagamento e **compositor/compositor**. A consulta não usa curingas nem o antigo default/deploy-gerenciamento-api. O endereço Terraform `api_availability` e seus outputs são preservados. A policy passa a separar incidentes por condição e alvo.
+
+O Compositor pertence ao repositório de OS, mas seu namespace Kubernetes é `compositor`, conforme os overlays de deploy e a conferência de Hom de 29/12/2026. O mapeamento anterior `os/compositor` não selecionava sua série. A regressão `availability_namespace_regression` verifica diretamente a inclusão de `compositor/compositor`, a exclusão do par antigo e a quantidade de cinco alvos nas consultas geradas para Hom e Prd, sem derivar a expectativa do mapa usado para montá-las. O contrato existente continua conferindo os cinco pares exatos e seus predicados. A simulação Kubernetes do Collector também usa o namespace próprio e confere sua exportação em traces, métricas e logs, nos dois ambientes.
 
 O kubeletstats continua limitado ao nó onde o Collector executa. Esta alteração não amplia a coleta de CPU/memória. Uma réplica disponível não comprova saúde ponta a ponta; exclusão do Deployment ou coleta interrompida pode produzir ausência, e não zero. Escala intencional para zero pode disparar: usar silenciamento durante manutenção planejada.
 
@@ -52,12 +54,16 @@ Os novos outputs são `messaging_alert_policy_ids`, `dlq_visible_alert_condition
 ## Validação local executada
 
 - Terraform fmt/validate aprovados com provider 3.99.3.
-- **Quatro testes Terraform mockados aprovados**: três de alertas e a regressão dos dashboards. Verificam pares exatos dos workloads, proprietários, limiares, facetas, quatro DLQs por ambiente, isolamento, ausência sem gatilho, condição legada desativada e roteamento policy/canal/silenciamento. IDs de mocks são sintéticos e disponibilizados na fase de plan; nenhum apply é executado.
-- **98 testes operacionais aprovados**, sem falhos ou ignorados, incluindo os contratos dos painéis, Collector real em Docker e TLS local com OpenSSL. Os recursos temporários são removidos pelas suítes.
+- **Cinco testes Terraform mockados aprovados**: quatro de alertas, incluindo a regressão do namespace por ambiente, e a regressão dos dashboards. Verificam pares exatos dos workloads, proprietários, limiares, facetas, quatro DLQs por ambiente, isolamento, ausência sem gatilho, condição legada desativada e roteamento policy/canal/silenciamento. IDs de mocks são sintéticos e disponibilizados na fase de plan; nenhum apply é executado.
+- **215 testes operacionais aprovados em develop**, sem falhos ou ignorados, incluindo os contratos dos painéis, Collector real em Docker e TLS local com OpenSSL. Os recursos temporários são removidos pelas suítes. A seleção para main mantém apenas os 17 testes de contrato dos dashboards presentes nessa branch; os testes e o runtime do Collector permanecem em develop.
 
 Os testes Terraform rodaram em cópia local sem backend remoto, preservando o layout `config/` e `observability/newrelic/` por causa do inventário SQS compartilhado. A credencial do provider foi sintética; nenhuma API New Relic, mensagem de e-mail, pipeline remota ou recurso AWS foi acionado.
 
 Arquivos de teste: [tests/alerts.tftest.hcl](tests/alerts.tftest.hcl) e [tests/dashboards.tftest.hcl](tests/dashboards.tftest.hcl). A CI existente executa todos os testes dessa unidade. Os logs e índice com hashes ficam em `artifacts/req-10-10/`, fora do Git.
+
+Na correção de 29/12/2026, a restauração isolada do mapeamento antigo reprovou a nova regressão com diagnóstico para Hom e Prd; ao restaurar a correção, os cinco testes passaram. A comparação dos planos mockados confirmou exatamente duas consultas alteradas (disponibilidade de Hom e Prd), somente no par do Compositor; as outras doze consultas de condições permaneceram iguais. Evidências desta correção: `req1010-namespace-fix-20261229/`, sob o diretório de evidências da sessão.
+
+A correção foi integrada em develop e selecionada na branch `fix/req-10-10-namespace-compositor-main` para promoção à main, de onde o workflow publica a unidade persistente. Esta seleção contém somente o mapeamento, os testes Terraform e este runbook. Até um apply autorizado, as condições publicadas continuam com o namespace anterior. Não houve publicação ou alteração do ambiente nesta correção.
 
 Os testes não são o mecanismo real de avaliação NRQL. Não demonstram abertura, notificação, encerramento ou silêncio de um incidente no destino. O aceite abaixo permanece aberto.
 
