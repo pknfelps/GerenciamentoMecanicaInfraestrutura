@@ -38,7 +38,7 @@ def attributes(values):
 
 
 def pod(service):
-    namespace = 'os' if service == 'compositor' else service
+    namespace = service
     return {'apiVersion': 'v1', 'kind': 'Pod',
             'metadata': {'name': service + '-test', 'namespace': namespace,
                          'uid': str(uuid.uuid5(uuid.NAMESPACE_DNS, service)), 'resourceVersion': '1',
@@ -105,7 +105,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
         elif resource == 'namespaces':
             self.send_json({'apiVersion': 'v1', 'kind': 'NamespaceList', 'metadata': {'resourceVersion': '1'},
                             'items': [{'apiVersion': 'v1', 'kind': 'Namespace', 'metadata': {'name': name, 'uid': name}}
-                                      for name in SERVICES if name != 'compositor']})
+                                      for name in SERVICES]})
         else:
             self.send_json({'apiVersion': 'v1', 'kind': 'List', 'metadata': {'resourceVersion': '1'}, 'items': []})
 
@@ -360,7 +360,7 @@ class CollectorTests(unittest.TestCase):
                         self.assertEqual(attrs['k8s.cluster.name'], f'mecanica-{environment}-eks')
                         service = attrs['k8s.pod.name'].removesuffix('-test')
                         self.assertIn(service, SERVICES)
-                        self.assertEqual(attrs['k8s.namespace.name'], 'os' if service == 'compositor' else service)
+                        self.assertEqual(attrs['k8s.namespace.name'], service)
                         self.assertEqual(attrs['k8s.deployment.name'], service)
                         mode = attrs['validation.mode']
                         self.assertEqual(attrs['service.name'], 'mecanica-' + service if mode == 'sdk' else service)
