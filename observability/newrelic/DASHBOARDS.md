@@ -27,7 +27,18 @@ Os seletores são filtros de visualização, não autorização. A troca de ambi
 - E-mail: sucesso representa captura/envio SMTP observado, não entrega externa. A nova telemetria de e-mail permanece habilitada somente em Hom. Ausência em Prd é esperada e não foi preenchida com zero.
 - Identificadores de OS/mensagem/operação/cobrança e versão de orçamento pertencem a logs/traces. Não foram acrescentados às dimensões de métricas. As tabelas projetam campos técnicos e não solicitam corpos, contatos, assinaturas ou cabeçalhos.
 
-## Verificação local executada
+## Correção das consultas após a conferência de Hom
+
+A conferência de 29/12/2026 identificou duas incompatibilidades na aba Mensageria:
+
+- NRQL não aceita `concat(...)` dentro da lista de `IN (...)`. As consultas de idade e última amostra SQS agora selecionam a fila e sua DLQ com duas comparações `QueueName = concat(...)`, unidas por `OR` entre parênteses. Conta, região, ambiente e estatística continuam sendo exigidos para ambas.
+- Eventos `Span` expõem o identificador em `id`; a tabela de spans por OS passou a selecionar esse campo. Eventos `Log` mantêm `span.id`, que está preenchido na ingestão atual.
+
+O verificador offline rejeita as formas defeituosas observadas, incluindo a falta de `id` na projeção de spans. Quatro regressões novas cobrem o escopo das filas, a reprodução das duas consultas rejeitadas, o identificador de spans e a preservação de `span.id` nos logs. Esses controles específicos continuam sem substituir o parser NRQL.
+
+Validações desta correção: **215 testes operacionais aprovados, zero falhos/ignorados**, com Docker real, **quatro testes Terraform inteiramente mockados**, fmt/validate e comparação estrutural dos três templates. Exatamente três consultas mudaram. As três consultas corrigidas foram executadas avulsamente no New Relic com dados existentes de Hom; retornaram fila/DLQ, três séries de atualidade e 39 spans com `id` preenchido. Não houve publicação, workflow ou apply; o aceite integral dos painéis permanece pendente.
+
+## Verificação local da implementação inicial
 
 **98 testes operacionais aprovados**, incluindo 13 regressões novas dos dashboards e os cinco casos completos do Collector, sem falhos ou ignorados. Inclui Docker real e OpenSSL 3 no PATH do processo. Os casos de painel detectam perda de filtro de ambiente/serviço/fila, proprietários errados, IDs em métricas, soma de gauges, variáveis indefinidas, contas incorretas, sobreposição de widgets e marcos obsoletos.
 
