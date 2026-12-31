@@ -1,0 +1,40 @@
+{
+  "requirement": "REQ-08-12",
+  "scope": "offline archived-evidence preparation",
+  "tests": 14,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "assets": 9,
+  "newZips": 5,
+  "coverageZipsPreserved": 4,
+  "newApplicationTestExecution": false,
+  "newRemoteExecution": false,
+  "credentialsOrEnvironmentFilesIncluded": false,
+  "source": "Local verify.py; detailed log retained in the preparation directory.",
+  "status": "passed",
+  "packageTestsPassed": 14,
+  "existingValidatorTestsPassed": 31,
+  "totalLocalTestsPassed": 45,
+  "relativePathsChecked": 242,
+  "openApiFormalValidation": {
+    "result": "passed",
+    "sources": 6,
+    "operations": 43,
+    "validator": "openapi-spec-validator==0.7.2"
+  },
+  "applicationInputsChanged": false,
+  "testsScope": "Packaging/provenance, malformed evidence rejection, all archived ZIPs/TRX/coverage, links, OpenAPI release and coverage validators. No new .NET/application/BDD or environment run.",
+  "commands": [
+    "python verify.py (preparation directory, archived assets only)",
+    "python operations/openapi_release.py verify",
+    "python -m unittest test_openapi_release test_coverage_check -v (operations/)"
+  ],
+  "verificationScripts": "Local preparation directory req0812-anexos-20261231: prepare.py, document.py, verify.py; no network in packaging/verification.",
+  "notes": [
+    "The first local pass found the validation result link before its file was written; final run resolves it.",
+    "The first formal validation attempt lacked the repository-pinned dependency; installed in local virtualenv, final formal validation and full relevant suites passed.",
+    "Current proof is not a new application/CI/remote execution; previous Hom results and formal waivers retained."
+  ],
+  "postDocumentationVerification": "All 14 package/link tests passed again after commits and immutable report links; 242 relative paths checked."
+}

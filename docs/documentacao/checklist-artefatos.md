@@ -98,3 +98,7 @@ A [coleção Postman central](../../postman/README.md) possui aceite histórico 
 ## Pacotes preservados atuais — REQ-06-08
 
 [Manifesto atual](../evidencias/req-06-08-pacotes.json) e [proveniência/limites](../evidencias/req-06-08.md): quatro ZIPs baseados nas CIs preservadas, com 1.031 testes aprovados e cinco métricas de cobertura individuais acima de 80%, incluindo Compositor. Inputs de cobertura correspondem às develop candidatas; SHA realmente testado permanece explícito. O preparo é local e não constitui nova CI/deploy. A13 e os vínculos de release permanecem pendentes de publicação autorizada. Não é necessário novo Hom; aceites remotos que exigissem reprovisionar estão formalmente dispensados.
+
+## Preparação final dos anexos — REQ-08-12
+
+[Relatório e limites](../evidencias/req-08-12.md) · [Manifesto dos nove anexos](../evidencias/req-08-12.json) · [Publicação pendente](../evidencias/req-08-12-publicacao.md). Integração dos cinco commits de cobertura confirmada; cinco novos anexos de ciclo/entrega preparados e quatro pacotes de cobertura preservados, com hashes e proveniência. Os READMEs dos quatro serviços apontam aos respectivos registros. A13 e os vínculos definitivos de release continuam pendentes de autorização/publicação; não marcar estes critérios concluídos apenas por preparo local. O descarte ocorreu por continuidade administrativa e workflows proprietários, mantendo a falha original do coordenador registrada. Nenhuma nova prova de Hom, CI ou cobrança foi realizada.

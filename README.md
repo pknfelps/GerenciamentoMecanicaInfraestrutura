@@ -231,3 +231,7 @@ A REQ-08-10 prepara o [coordenador dos workflows proprietários](operations/envi
 ## Contexto de usuário na entrada dos microsserviços
 
 A [implementação da REQ-03-22](docs/evidencias/req-03-22-contexto-gateway.md) retira JWT/segredo dos cinco componentes e restringe o contexto do Gateway ao listener HTTP/8080 protegido. HTTPS/8443 preserva ServiceAccount/TokenReview. As reduções de IAM e o novo código aguardam implantação e aceite na próxima rodada autorizada de Hom.
+
+## Anexos finais do ciclo — REQ-08-12
+
+[Relatório consolidado de subida, BDD, rollout e descarte](docs/evidencias/req-08-12.md) · [Índice dos nove anexos e hashes](docs/evidencias/req-08-12.json) · [Roteiro de publicação pendente](docs/evidencias/req-08-12-publicacao.md). Evidências históricas preservadas; nenhuma tag/release ou URL de download criada nesta preparação. A cobertura já integrada permanece no [registro da REQ-06-08](docs/evidencias/req-06-08.md).
