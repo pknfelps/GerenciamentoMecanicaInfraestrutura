@@ -1,0 +1,377 @@
+{
+  "requirement": "REQ-06-08",
+  "preparedAtUtc": "2026-12-27T16:44:34.045535+00:00",
+  "infrastructureRevision": "bd67788eeec92d8680d51653ec8b054390dedfbd",
+  "status": "prepared-local-not-published",
+  "emulatorImage": "sha256:e7b50eb7ba6dd2e8e00efd4c699ee60349420f4ba05c5db8b43c36c8e285f683",
+  "packages": [
+    {
+      "component": "atendimento",
+      "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+      "testedRevision": "838e7ec6831ed7511b00ce6cf88c8dab1a1deb89",
+      "sourceTree": "9c9c4bd3941ad3a6e2dee05799600832196de974",
+      "asset": "coverage-atendimento-838e7ec6831ed7511b00ce6cf88c8dab1a1deb89.zip",
+      "sha256": "59863b864e29f37a7e47fa8af015c4d66e8ae972598c4b74c4e716ef186a298c",
+      "bytes": 101190,
+      "entries": 9,
+      "profiles": [
+        {
+          "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+          "testedRevision": "838e7ec6831ed7511b00ce6cf88c8dab1a1deb89",
+          "sourceTree": "9c9c4bd3941ad3a6e2dee05799600832196de974",
+          "component": "atendimento",
+          "profile": "standard-CI-no-filter",
+          "scope": "local full test suite; no CI or deployed revision claim",
+          "assembly": "GerenciamentoMecanicaAtendimento",
+          "sdk": "10.0.402",
+          "collector": "18.8.0",
+          "coverageConfiguration": "coverage.config.xml",
+          "startedFromCleanTrackedCheckout": true,
+          "tests": [
+            {
+              "file": "felip_DESKTOP-MPSPDMS_2026-12-27_13_33_04_net10.0.trx",
+              "assemblies": [
+                "gerenciamentomecanicaatendimento.tests.dll"
+              ],
+              "counters": {
+                "total": 190,
+                "executed": 190,
+                "passed": 190,
+                "failed": 0,
+                "error": 0,
+                "timeout": 0,
+                "aborted": 0,
+                "inconclusive": 0,
+                "passedButRunAborted": 0,
+                "notRunnable": 0,
+                "notExecuted": 0,
+                "disconnected": 0,
+                "warning": 0,
+                "completed": 0,
+                "inProgress": 0,
+                "pending": 0
+              }
+            }
+          ],
+          "totalPassed": 190,
+          "linesCovered": 1172,
+          "linesValid": 1288,
+          "coveragePercent": 90.99,
+          "completedAtUtc": "2026-12-27T16:33:19.460155+00:00",
+          "result": "passed"
+        }
+      ],
+      "kind": "prepared-local-not-published",
+      "openApiProductionInputsMatch": true,
+      "openApiSourceRevision": "f8f51ddf17071ceaacf1c46a51e44e8f75e7a677"
+    },
+    {
+      "component": "os",
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "testedRevision": "ab0ccb7b3987f94c5a08ba3d177b73b3bab5ed4b",
+      "sourceTree": "6378045a0f1036eae943e0e2a788d79a6d14eab8",
+      "asset": "coverage-os-ab0ccb7b3987f94c5a08ba3d177b73b3bab5ed4b.zip",
+      "sha256": "85ed44950b3304a7322acec54218fab5acf9052ab9816b05182d20110d34547f",
+      "bytes": 213718,
+      "entries": 16,
+      "profiles": [
+        {
+          "repository": "pknfelps/GerenciamentoMecanicaOS",
+          "testedRevision": "ab0ccb7b3987f94c5a08ba3d177b73b3bab5ed4b",
+          "sourceTree": "6378045a0f1036eae943e0e2a788d79a6d14eab8",
+          "component": "os",
+          "profile": "standard-CI-no-filter",
+          "scope": "local full test suite; no CI or deployed revision claim",
+          "assembly": "GerenciamentoMecanicaOS",
+          "sdk": "10.0.402",
+          "collector": "18.8.0",
+          "coverageConfiguration": "coverage.config.xml",
+          "startedFromCleanTrackedCheckout": true,
+          "tests": [
+            {
+              "file": "felip_DESKTOP-MPSPDMS_2026-12-27_13_34_02_net10.0.trx",
+              "assemblies": [
+                "gerenciamentomecanicaos.compositor.tests.dll"
+              ],
+              "counters": {
+                "total": 66,
+                "executed": 66,
+                "passed": 66,
+                "failed": 0,
+                "error": 0,
+                "timeout": 0,
+                "aborted": 0,
+                "inconclusive": 0,
+                "passedButRunAborted": 0,
+                "notRunnable": 0,
+                "notExecuted": 0,
+                "disconnected": 0,
+                "warning": 0,
+                "completed": 0,
+                "inProgress": 0,
+                "pending": 0
+              }
+            },
+            {
+              "file": "felip_DESKTOP-MPSPDMS_2026-12-27_13_34_02_net10.0[1].trx",
+              "assemblies": [
+                "gerenciamentomecanicaos.tests.dll"
+              ],
+              "counters": {
+                "total": 178,
+                "executed": 178,
+                "passed": 178,
+                "failed": 0,
+                "error": 0,
+                "timeout": 0,
+                "aborted": 0,
+                "inconclusive": 0,
+                "passedButRunAborted": 0,
+                "notRunnable": 0,
+                "notExecuted": 0,
+                "disconnected": 0,
+                "warning": 0,
+                "completed": 0,
+                "inProgress": 0,
+                "pending": 0
+              }
+            }
+          ],
+          "totalPassed": 244,
+          "linesCovered": 1680,
+          "linesValid": 1891,
+          "coveragePercent": 88.84,
+          "completedAtUtc": "2026-12-27T16:35:09.877774+00:00",
+          "result": "passed"
+        },
+        {
+          "repository": "pknfelps/GerenciamentoMecanicaOS",
+          "testedRevision": "ab0ccb7b3987f94c5a08ba3d177b73b3bab5ed4b",
+          "sourceTree": "6378045a0f1036eae943e0e2a788d79a6d14eab8",
+          "component": "compositor",
+          "profile": "standard-CI-no-filter",
+          "scope": "local full test suite; no CI or deployed revision claim",
+          "assembly": "GerenciamentoMecanicaOS.Compositor",
+          "sdk": "10.0.402",
+          "collector": "18.8.0",
+          "coverageConfiguration": "coverage.config.xml",
+          "startedFromCleanTrackedCheckout": true,
+          "tests": [
+            {
+              "file": "felip_DESKTOP-MPSPDMS_2026-12-27_13_35_15_net10.0.trx",
+              "assemblies": [
+                "gerenciamentomecanicaos.compositor.tests.dll"
+              ],
+              "counters": {
+                "total": 66,
+                "executed": 66,
+                "passed": 66,
+                "failed": 0,
+                "error": 0,
+                "timeout": 0,
+                "aborted": 0,
+                "inconclusive": 0,
+                "passedButRunAborted": 0,
+                "notRunnable": 0,
+                "notExecuted": 0,
+                "disconnected": 0,
+                "warning": 0,
+                "completed": 0,
+                "inProgress": 0,
+                "pending": 0
+              }
+            }
+          ],
+          "totalPassed": 66,
+          "linesCovered": 723,
+          "linesValid": 825,
+          "coveragePercent": 87.64,
+          "completedAtUtc": "2026-12-27T16:35:22.032412+00:00",
+          "result": "passed"
+        }
+      ],
+      "kind": "prepared-local-not-published",
+      "openApiProductionInputsMatch": true,
+      "openApiSourceRevision": "f1ee11497a6dd1af316688764cbf14aefcf2a52f"
+    },
+    {
+      "component": "catalogo-estoque",
+      "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+      "testedRevision": "e50ff085977d1bd65961605f87ad8446deba0277",
+      "sourceTree": "19621b792a0beeedef222dd95ffd378cd71e94b4",
+      "asset": "coverage-catalogo-estoque-e50ff085977d1bd65961605f87ad8446deba0277.zip",
+      "sha256": "70d8fbe5f91b0823cda3b46c1a7cdc6c32d313c135c4f6523bfc1e79e14360be",
+      "bytes": 120187,
+      "entries": 9,
+      "profiles": [
+        {
+          "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+          "testedRevision": "e50ff085977d1bd65961605f87ad8446deba0277",
+          "sourceTree": "19621b792a0beeedef222dd95ffd378cd71e94b4",
+          "component": "catalogo-estoque",
+          "profile": "standard-CI-no-filter",
+          "scope": "local full test suite; no CI or deployed revision claim",
+          "assembly": "GerenciamentoMecanicaCatalogoEstoque",
+          "sdk": "10.0.402",
+          "collector": "18.8.0",
+          "coverageConfiguration": "coverage.config.xml",
+          "startedFromCleanTrackedCheckout": true,
+          "tests": [
+            {
+              "file": "felip_DESKTOP-MPSPDMS_2026-12-27_13_36_11_net10.0.trx",
+              "assemblies": [
+                "gerenciamentomecanicacatalogoestoque.tests.dll"
+              ],
+              "counters": {
+                "total": 156,
+                "executed": 156,
+                "passed": 156,
+                "failed": 0,
+                "error": 0,
+                "timeout": 0,
+                "aborted": 0,
+                "inconclusive": 0,
+                "passedButRunAborted": 0,
+                "notRunnable": 0,
+                "notExecuted": 0,
+                "disconnected": 0,
+                "warning": 0,
+                "completed": 0,
+                "inProgress": 0,
+                "pending": 0
+              }
+            }
+          ],
+          "totalPassed": 156,
+          "linesCovered": 1650,
+          "linesValid": 1913,
+          "coveragePercent": 86.25,
+          "completedAtUtc": "2026-12-27T16:36:55.235230+00:00",
+          "result": "passed"
+        }
+      ],
+      "kind": "prepared-local-not-published",
+      "openApiProductionInputsMatch": true,
+      "openApiSourceRevision": "24ce1a52357a6b492e74c26da6eb41f2c9377714"
+    },
+    {
+      "component": "pagamento",
+      "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+      "testedRevision": "b87f240f3e8092346738ac24d868ecc91b76e4c8",
+      "sourceTree": "1d9ec2f42055b87ca5bf8e410cfe5152f5336eca",
+      "asset": "coverage-pagamento-b87f240f3e8092346738ac24d868ecc91b76e4c8.zip",
+      "sha256": "9633999257c5676536e530c35785fe617197600e65557c462ffed58c2d70d538",
+      "bytes": 431222,
+      "entries": 15,
+      "profiles": [
+        {
+          "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+          "testedRevision": "b87f240f3e8092346738ac24d868ecc91b76e4c8",
+          "sourceTree": "1d9ec2f42055b87ca5bf8e410cfe5152f5336eca",
+          "component": "pagamento",
+          "profile": "standard-CI-no-filter",
+          "scope": "local full test suite; no CI or deployed revision claim",
+          "assembly": "GerenciamentoMecanicaPagamento",
+          "sdk": "10.0.402",
+          "collector": "18.8.0",
+          "coverageConfiguration": "coverage.config.xml",
+          "startedFromCleanTrackedCheckout": true,
+          "tests": [
+            {
+              "file": "felip_DESKTOP-MPSPDMS_2026-12-27_13_37_57_net10.0.trx",
+              "assemblies": [
+                "gerenciamentomecanicapagamento.tests.dll"
+              ],
+              "counters": {
+                "total": 337,
+                "executed": 337,
+                "passed": 337,
+                "failed": 0,
+                "error": 0,
+                "timeout": 0,
+                "aborted": 0,
+                "inconclusive": 0,
+                "passedButRunAborted": 0,
+                "notRunnable": 0,
+                "notExecuted": 0,
+                "disconnected": 0,
+                "warning": 0,
+                "completed": 0,
+                "inProgress": 0,
+                "pending": 0
+              }
+            }
+          ],
+          "totalPassed": 337,
+          "linesCovered": 3206,
+          "linesValid": 3696,
+          "coveragePercent": 86.74,
+          "completedAtUtc": "2026-12-27T16:39:34.391565+00:00",
+          "result": "passed"
+        },
+        {
+          "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+          "testedRevision": "b87f240f3e8092346738ac24d868ecc91b76e4c8",
+          "sourceTree": "1d9ec2f42055b87ca5bf8e410cfe5152f5336eca",
+          "component": "pagamento",
+          "profile": "supplemental-saga-and-wiremock",
+          "scope": "local full test suite; no CI or deployed revision claim",
+          "assembly": "GerenciamentoMecanicaPagamento",
+          "sdk": "10.0.402",
+          "collector": "18.8.0",
+          "coverageConfiguration": "coverage.config.xml",
+          "startedFromCleanTrackedCheckout": true,
+          "tests": [
+            {
+              "file": "felip_DESKTOP-MPSPDMS_2026-12-27_13_41_28_net10.0.trx",
+              "assemblies": [
+                "gerenciamentomecanicapagamento.tests.dll"
+              ],
+              "counters": {
+                "total": 344,
+                "executed": 344,
+                "passed": 344,
+                "failed": 0,
+                "error": 0,
+                "timeout": 0,
+                "aborted": 0,
+                "inconclusive": 0,
+                "passedButRunAborted": 0,
+                "notRunnable": 0,
+                "notExecuted": 0,
+                "disconnected": 0,
+                "warning": 0,
+                "completed": 0,
+                "inProgress": 0,
+                "pending": 0
+              }
+            }
+          ],
+          "totalPassed": 344,
+          "linesCovered": 3206,
+          "linesValid": 3696,
+          "coveragePercent": 86.74,
+          "completedAtUtc": "2026-12-27T16:43:29.243120+00:00",
+          "result": "passed"
+        }
+      ],
+      "kind": "prepared-local-not-published",
+      "openApiProductionInputsMatch": true,
+      "openApiSourceRevision": "b603ad0702626e8c7891b85c3bd7c77e28d5f762"
+    }
+  ],
+  "releaseCreated": false,
+  "deploymentPerformed": false,
+  "pending": [
+    "review and integrate documentation",
+    "select release tags/versions",
+    "attach assets to the matching releases",
+    "replace pending release links in READMEs"
+  ],
+  "documentationCommits": {
+    "atendimento": "d092d2578f1a8bc5021a432e947d94d5d96f0a68",
+    "os": "364897bd815a03e24701bd64f017d26a8352c342",
+    "catalogo-estoque": "628439aa19e78c8f81b586dff2559021db7557c7",
+    "pagamento": "0b4fe00cf81d0aad7f3589cc919624c51213da43"
+  }
+}
