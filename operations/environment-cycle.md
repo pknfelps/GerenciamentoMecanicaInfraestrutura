@@ -52,12 +52,14 @@ Os serviços passam pela verificação de CI do PR integrado já existente. `dep
 ## Ordem do descarte
 
 1. Gateway e prova `gateway-removed`.
-2. Cinco workloads e Auth/Authorizer; prova `consumers-removed`.
+2. Cinco workloads e Auth/Authorizer; etapa `consumers-removed` executa a verificação `email-prereqs`. Ela exige workloads/Auth/Authorizer ausentes e permite Email presente para a etapa seguinte. A verificação mais restritiva `consumers-removed` continua exigindo todas as funções ausentes quando chamada pelos proprietários dos dados.
 3. Email; prova `email-removed`, incluindo sua infraestrutura de consumo.
 4. Dados/filas de OS, Catálogo e Pagamento e BancoDados; prova `base-ready` para remoção.
 5. Base; prova `base-removed`.
 
 Os próprios workflows de destroy mantêm planos aprovados, verificações e os limites da [política de remoção](removal-policy.json). Bootstrap, buckets/artefatos, ECR, IAM e New Relic persistentes não participam do grafo de destruição. A access entry de leitura de prontidão, criada pela base, também consta no limite de descarte da base.
+
+A [continuidade após descarte parcial](environment-cycle-partial-removal.md) documenta como concluir pelos proprietários quando uma correção muda o SHA de Infraestrutura depois de o Gateway já ter sido removido.
 
 ## Trava, checkpoints e retomada
 

@@ -72,7 +72,7 @@ def graph(plan):
             node(component, "os" if component == "compositor" else component,
                  "destroy-compositor.yml" if component == "compositor" else "destroy.yml", ["gateway-removed"], phase="workload")
         node("auth", "serverless", "serverless-destroy.yml", ["gateway-removed"], component="auth")
-        node("consumers-removed", "infrastructure", "verify-removal.yml", [*COMPONENTS, "auth"], stage="consumers-removed")
+        node("consumers-removed", "infrastructure", "verify-removal.yml", [*COMPONENTS, "auth"], stage="email-prereqs")
         node("email", "serverless", "serverless-destroy.yml", ["consumers-removed"], component="email")
         node("email-removed", "infrastructure", "verify-removal.yml", ["email"], stage="email-removed")
         for component in ("os", "catalogo-estoque", "pagamento"):
