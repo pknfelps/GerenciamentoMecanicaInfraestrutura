@@ -55,7 +55,7 @@ No GitHub Environment **hom**, configure as variáveis `BDD_GATEWAY_URL` com o e
 
 Em **Actions → BDD integrado → Run workflow**, selecione a revisão da suíte após o workflow estar disponível na branch padrão. Informe os SHAs completos dos serviços e do Gateway a partir das respectivas execuções de deploy. O job registra a revisão do checkout da suíte e os SHAs informados no disparo.
 
-A prontidão é verificada com consultas pelo Gateway. Com os serviços disponíveis, o filtro `TestCategory=integrated` executa os cenários marcados com `@integrated`. O job exige pelo menos dois cenários aprovados. Na página da execução, o artefato `bdd-hom-<run_id>-<run_attempt>` reúne `revisoes.json` e, quando gerado, `bdd-integrado.trx`. O relatório JSON registra também os erros de prontidão.
+Primeiro dispare `operation=prepare` para restaurar/compilar e publicar a suíte sem acessar Hom. Após a conclusão, emita sessões novas, atualize os dois Secrets JWT e dispare `operation=execute` no mesmo commit, informando `prepared_run_id` e os cinco SHAs implantados. O pacote e a origem são conferidos; os tokens precisam de pelo menos oito minutos de validade antes e depois da prontidão pelo Gateway. Os cenários `@integrated` executam a DLL pronta com `dotnet vstest`, sem restore/build. O job exige pelo menos dois cenários aprovados e nenhum falho ou não executado. O [guia BDD](tests/bdd/README.md#workflow-em-duas-fases) detalha a ordem e as autorizações. Na página da execução, o artefato `bdd-hom-<run_id>-<run_attempt>` reúne `revisoes.json` e, quando gerado, `bdd-integrado.trx`. O relatório JSON registra também os erros de prontidão.
 
 [Configuração da suíte e do simulador](tests/bdd/README.md)
 
