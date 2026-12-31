@@ -1,8 +1,12 @@
+import argparse
+import base64
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -13,6 +17,9 @@ from uuid import UUID
 
 PROJECT = "tests/bdd/Mecanica.Bdd.csproj"
 TRX_NAME = "bdd-integrado.trx"
+ASSEMBLY_NAME = "Mecanica.Bdd.dll"
+MIN_TOKEN_SECONDS = 480
+BUNDLE_MANIFEST = "preparacao.json"
 SERVICE_REVISIONS = {
     "Atendimento": "BDD_ATENDIMENTO_COMMIT",
     "OS e compositor": "BDD_OS_COMMIT",
@@ -65,6 +72,113 @@ def gateway_url():
             or url.query or url.fragment):
         raise BddRunError("Informe a URL HTTPS do Gateway em BDD_GATEWAY_URL.")
     return value.rstrip("/")
+
+
+def run_id(name):
+    value = required(name)
+    if not re.fullmatch(r"[1-9][0-9]*", value):
+        raise BddRunError(f"Informe um ID de execução válido em {name}.")
+    return value
+
+
+def checked_out_revision():
+    expected = revision("GITHUB_SHA")
+    current = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    if current != expected:
+        raise BddRunError("O checkout da suíte difere do commit escolhido para a execução.")
+    return current
+
+
+def verify_preparation_source():
+    source = run_id("BDD_PREPARED_RUN_ID")
+    repository = required("GITHUB_REPOSITORY")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise BddRunError("Informe um repositório válido em GITHUB_REPOSITORY.")
+    request = Request(f"https://api.github.com/repos/{repository}/actions/runs/{source}", headers={
+        "Authorization": "Bearer " + required("GITHUB_TOKEN"),
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    })
+    try:
+        with build_opener(NoRedirect()).open(request, timeout=15) as response:
+            run = json.load(response)
+    except (URLError, OSError, ValueError, UnicodeError):
+        raise BddRunError("Não foi possível conferir a origem da preparação no GitHub.") from None
+    if (not isinstance(run, dict) or str(run.get("id")) != source
+            or run.get("head_sha") != revision("GITHUB_SHA")
+            or run.get("path") != ".github/workflows/bdd.yml"
+            or run.get("event") != "workflow_dispatch"
+            or run.get("status") != "completed" or run.get("conclusion") != "success"
+            or run.get("repository", {}).get("full_name") != repository):
+        raise BddRunError("Selecione uma preparação BDD concluída com sucesso neste repositório e commit.")
+
+
+def assembly_files(directory):
+    files = {}
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink():
+            raise BddRunError("A suíte preparada não pode conter links simbólicos.")
+        if path.is_file():
+            files[path.relative_to(directory).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    for name in (ASSEMBLY_NAME, "Mecanica.Bdd.deps.json", "Mecanica.Bdd.runtimeconfig.json", "testhost.dll"):
+        if name not in files:
+            raise BddRunError("A suíte compilada está incompleta; execute uma nova preparação.")
+    return files
+
+
+def prepare_suite(output):
+    commit = checked_out_revision()
+    source = run_id("GITHUB_RUN_ID")
+    output = output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    manifest = output / BUNDLE_MANIFEST
+    manifest.unlink(missing_ok=True)
+    assembly = output / "assembly"
+    if assembly.exists() and any(assembly.iterdir()):
+        raise BddRunError("Use um diretório vazio para preparar a suíte compilada.")
+    result = subprocess.run(["dotnet", "build", PROJECT, "-c", "Release", "--output", str(assembly)], check=False)
+    if result.returncode:
+        raise BddRunError(f"A preparação da suíte terminou com a saída {result.returncode}.")
+    manifest.write_text(json.dumps({"schema_version": 1, "suite_commit": commit,
+        "preparation_run_id": source, "files": assembly_files(assembly)}, indent=2) + "\n", encoding="utf-8")
+    print("Preparação concluída. Emita tokens novos somente agora e dispare execute no mesmo commit.")
+
+
+def verify_suite(suite, commit):
+    manifest = suite / BUNDLE_MANIFEST
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    if (not isinstance(data, dict) or data.get("schema_version") != 1
+            or data.get("suite_commit") != commit
+            or data.get("preparation_run_id") != run_id("BDD_PREPARED_RUN_ID")
+            or data.get("files") != assembly_files(suite / "assembly")):
+        raise BddRunError("A suíte preparada difere do commit, execução ou conteúdo esperado; prepare novamente.")
+    return {"run_id": data["preparation_run_id"], "suite_commit": commit,
+        "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest()}
+
+
+def check_token_lifetimes():
+    # Only an operational scheduling check. The Gateway still verifies signatures,
+    # issuer, audience and authorization; these decoded claims never grant access.
+    remaining = {}
+    for name in ("BDD_MECHANIC_TOKEN", "BDD_CUSTOMER_TOKEN"):
+        token = required(name)
+        try:
+            parts = token.split(".")
+            if len(parts) != 3 or not all(parts) or len(parts[1]) > 8192:
+                raise ValueError()
+            payload = base64.b64decode(parts[1] + "=" * (-len(parts[1]) % 4), altchars=b"-_", validate=True)
+            claims = json.loads(payload)
+            expiry = claims.get("exp") if isinstance(claims, dict) else None
+            if type(expiry) is not int:
+                raise ValueError()
+        except (ValueError, UnicodeError):
+            raise BddRunError(f"Configure um JWT com exp válido em {name}; nenhum token foi registrado.") from None
+        seconds = expiry - int(time.time())
+        if seconds < MIN_TOKEN_SECONDS:
+            raise BddRunError(f"{name} precisa de pelo menos {MIN_TOKEN_SECONDS} segundos de validade restante. "
+                              "Renove as duas sessões após a preparação e dispare execute novamente.")
+        remaining[name] = seconds
+    return remaining
 
 
 def read_gateway(opener, base, name, path, token):
@@ -139,20 +253,21 @@ def test_counts(report):
     return {key: int(counters.get(key, "0")) for key in ("total", "executed", "passed", "failed")}
 
 
-def run_tests(output, evidence):
+def run_tests(output, evidence, suite):
     result = subprocess.run(
-        ["dotnet", "test", PROJECT, "-c", "Release", "--filter", "TestCategory=integrated",
-         "--logger", f"trx;LogFileName={TRX_NAME}", "--results-directory", str(output)],
+        ["dotnet", "vstest", str(suite / "assembly" / ASSEMBLY_NAME),
+         "--TestCaseFilter:TestCategory=integrated", f"--Logger:trx;LogFileName={TRX_NAME}",
+         f"--ResultsDirectory:{output}"],
         check=False,
     )
     counts = test_counts(output / TRX_NAME)
     evidence["cenarios"] = counts
     if result.returncode:
-        raise BddRunError(f"dotnet test terminou com a saída {result.returncode}.")
+        raise BddRunError(f"dotnet vstest terminou com a saída {result.returncode}.")
     if counts is None or counts["passed"] < 2:
         raise BddRunError("A execução precisa de pelo menos dois cenários aprovados com a tag @integrated.")
-    if counts["failed"]:
-        raise BddRunError("O TRX registra cenários com falha.")
+    if counts["failed"] or counts["total"] != counts["passed"] or counts["executed"] != counts["passed"]:
+        raise BddRunError("O TRX registra cenários com falha ou não executados.")
 
 
 def write_evidence(output, evidence):
@@ -163,6 +278,8 @@ def write_evidence(output, evidence):
     lines = ["## BDD integrado em hom", "", f"Resultado **{evidence['resultado']}**.", ""]
     if "erro" in evidence:
         lines.extend([evidence["erro"], ""])
+    if "preparacao" in evidence:
+        lines.append(f"- Preparação na execução `{evidence['preparacao']['run_id']}`, pacote conferido por SHA-256.")
     if "suite_commit" in evidence:
         lines.append(f"- Suíte e workflow em `{evidence['suite_commit']}`.")
     lines.extend(f"- {name} em `{sha}`." for name, sha in evidence.get("servicos", {}).items())
@@ -173,22 +290,23 @@ def write_evidence(output, evidence):
         target.write("\n".join(lines) + "\n")
 
 
-def run(output):
+def run(output, suite):
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     evidence = {"ambiente": "hom", "resultado": "falha", "prontidao": []}
     try:
         (output / TRX_NAME).unlink(missing_ok=True)
-        expected = revision("GITHUB_SHA")
-        checked_out = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-        if checked_out != expected:
-            raise BddRunError("O checkout da suíte difere do commit escolhido para a execução.")
+        checked_out = checked_out_revision()
         evidence["suite_commit"] = checked_out
         evidence["servicos"] = {}
         for name, env in SERVICE_REVISIONS.items():
             evidence["servicos"][name] = revision(env)
+        suite = suite.resolve()
+        evidence["preparacao"] = verify_suite(suite, checked_out)
+        check_token_lifetimes()
         check_readiness(evidence["prontidao"])
-        run_tests(output, evidence)
+        evidence["validade_restante_segundos"] = check_token_lifetimes()
+        run_tests(output, evidence, suite)
         evidence["resultado"] = "aprovado"
     except BddRunError as error:
         evidence["erro"] = str(error)
@@ -203,5 +321,31 @@ def run(output):
     return 0
 
 
+def main():
+    parser = argparse.ArgumentParser(description="Prepare a suíte antes de emitir os JWTs de Hom.")
+    commands = parser.add_subparsers(dest="operation", required=True)
+    prepare = commands.add_parser("prepare")
+    prepare.add_argument("output", type=Path)
+    commands.add_parser("verify-source")
+    execute = commands.add_parser("execute")
+    execute.add_argument("output", type=Path)
+    execute.add_argument("--suite", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        if args.operation == "prepare":
+            prepare_suite(args.output)
+        elif args.operation == "verify-source":
+            verify_preparation_source()
+        else:
+            return run(args.output, args.suite)
+    except BddRunError as error:
+        print(error, file=sys.stderr)
+        return 1
+    except (OSError, ValueError, subprocess.SubprocessError):
+        print("Falha ao preparar ou conferir a suíte BDD.", file=sys.stderr)
+        return 1
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(run(Path(sys.argv[1])))
+    sys.exit(main())

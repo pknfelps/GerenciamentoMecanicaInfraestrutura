@@ -3,25 +3,35 @@ name: BDD integrado
 on:
   workflow_dispatch:
     inputs:
-      atendimento_commit:
-        description: 'SHA completo implantado de Atendimento'
+      operation:
+        description: 'prepare compila sem acessar Hom; execute usa tokens novos e a suíte preparada'
         required: true
+        default: prepare
+        type: choice
+        options: [prepare, execute]
+      prepared_run_id:
+        description: 'ID da execução prepare concluída neste mesmo commit (somente execute)'
+        required: false
+        type: string
+      atendimento_commit:
+        description: 'SHA completo implantado de Atendimento (somente execute)'
+        required: false
         type: string
       os_commit:
-        description: 'SHA completo implantado de OS e do compositor'
-        required: true
+        description: 'SHA completo implantado de OS e do compositor (somente execute)'
+        required: false
         type: string
       catalogo_estoque_commit:
-        description: 'SHA completo implantado de Catálogo e Estoque'
-        required: true
+        description: 'SHA completo implantado de Catálogo e Estoque (somente execute)'
+        required: false
         type: string
       pagamento_commit:
-        description: 'SHA completo implantado de Pagamento'
-        required: true
+        description: 'SHA completo implantado de Pagamento (somente execute)'
+        required: false
         type: string
       gateway_commit:
-        description: 'SHA completo usado na publicação do Gateway'
-        required: true
+        description: 'SHA completo usado na publicação do Gateway (somente execute)'
+        required: false
         type: string
 
 permissions:
@@ -32,9 +42,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  bdd:
-    runs-on: ${{ vars.BDD_RUNNER_LABEL || 'ubuntu-24.04' }}
-    environment: hom
+  prepare:
+    if: ${{ inputs.operation == 'prepare' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -44,9 +54,48 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 10.0.x
+      - name: Preparar a suíte antes da emissão dos tokens
+        run: python3 -B tests/bdd/run_ci.py prepare artifacts/bdd-suite
+      - name: Publicar a suíte compilada
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bdd-suite-${{ github.sha }}
+          path: artifacts/bdd-suite/
+          if-no-files-found: error
+          retention-days: 7
+
+  bdd:
+    if: ${{ inputs.operation == 'execute' }}
+    runs-on: ${{ vars.BDD_RUNNER_LABEL || 'ubuntu-24.04' }}
+    environment: hom
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validar a origem da preparação
+        env:
+          BDD_PREPARED_RUN_ID: ${{ inputs.prepared_run_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -B tests/bdd/run_ci.py verify-source
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+      - name: Baixar a suíte preparada no mesmo commit
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: bdd-suite-${{ github.sha }}
+          path: artifacts/bdd-suite
+          run-id: ${{ inputs.prepared_run_id }}
+          github-token: ${{ github.token }}
       - name: Conferir prontidão e executar os cenários integrados
         id: integrated
         env:
+          BDD_PREPARED_RUN_ID: ${{ inputs.prepared_run_id }}
           BDD_GATEWAY_URL: ${{ vars.BDD_GATEWAY_URL }}
           BDD_CUSTOMER_ID: ${{ vars.BDD_CUSTOMER_ID }}
           BDD_VEHICLE_ID: ${{ vars.BDD_VEHICLE_ID }}
@@ -63,7 +112,7 @@ jobs:
           BDD_CATALOGO_ESTOQUE_COMMIT: ${{ inputs.catalogo_estoque_commit }}
           BDD_PAGAMENTO_COMMIT: ${{ inputs.pagamento_commit }}
           BDD_GATEWAY_COMMIT: ${{ inputs.gateway_commit }}
-        run: python3 tests/bdd/run_ci.py artifacts/bdd-integrado
+        run: python3 -B tests/bdd/run_ci.py execute artifacts/bdd-integrado --suite artifacts/bdd-suite
       - name: Publicar o relatório e as revisões
         if: ${{ !cancelled() && (steps.integrated.outcome == 'success' || steps.integrated.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
