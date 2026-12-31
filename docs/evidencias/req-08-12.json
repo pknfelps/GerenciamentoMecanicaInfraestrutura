@@ -1,0 +1,830 @@
+{
+  "schemaVersion": 1,
+  "requirement": "REQ-08-12",
+  "status": "prepared-locally-publication-pending",
+  "evidencePeriod": "2026-12-28 to 2026-12-31",
+  "candidateRevisionsAtPreparation": {
+    "infrastructure": "1dabf4a84b22e2a8fd51d4f70bc10448e08fdc01",
+    "database": "9dcea10f3afa26ece03a1d4260c740f957da3436",
+    "serverless": "45301cd2fce9079b9e2ff9aee7a54e2b3d66fc6f",
+    "atendimento": "eb77851af96c851fdac52d2f9ed4cef04ca26c0a",
+    "os": "e6289805e0598a7c4f2b75574b4c1b0a69d921c8",
+    "catalogo-estoque": "b7695852e94107a1c096a980a31c7fac3e065fed",
+    "pagamento": "7f355d40e7afdf0f3576fddab742a13fffe2daf8"
+  },
+  "finalTagTargets": null,
+  "finalVersion": null,
+  "provision": {
+    "result": "passed",
+    "operation_id": "9725b5b7-c6de-4149-96cb-4bb19ccd9fd1",
+    "checkpoint_status": "complete",
+    "logical_steps": 17,
+    "owner_steps": 13,
+    "readiness_gates": 4,
+    "child_runs_reviewed": 18,
+    "all_seven_revisions_matched": true,
+    "all_required_jobs_passed": true,
+    "revisions": {
+      "infrastructure": "3c6a388e2d36eeea11433309f4d0ddb4ef0602ce",
+      "database": "9dcea10f3afa26ece03a1d4260c740f957da3436",
+      "serverless": "e17f0f66fd92c9102185b3a662166345939ca219",
+      "atendimento": "67500799c57d05e8e0c11e3aec9cc2012e6ad271",
+      "os": "920ca2ba2e04214ce8f276d22bf3142d618ec4d0",
+      "catalogo-estoque": "6077fa29757891647e1d9e0b77076f1d066d5046",
+      "pagamento": "84c2de20c9ab1f10025c5b25d0e48e1269310dbb"
+    }
+  },
+  "provisionWorkflowEvidence": [
+    {
+      "step": "base-ready",
+      "owner": "infrastructure",
+      "repository": "GerenciamentoMecanicaInfraestrutura",
+      "run_id": 52362064514,
+      "historical": true,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "readiness.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": false,
+      "skipped_jobs": [],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52362064514"
+    },
+    {
+      "step": "base",
+      "owner": "infrastructure",
+      "repository": "GerenciamentoMecanicaInfraestrutura",
+      "run_id": 52359245273,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "readiness.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "Provision Gateway after base",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52359245273"
+    },
+    {
+      "step": "auth",
+      "owner": "serverless",
+      "repository": "GerenciamentoMecanicaServerless",
+      "run_id": 52364514676,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "serverless-deploy.json"
+      ],
+      "result": null,
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "publish-email",
+        "provision-email",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaServerless/actions/runs/52364514676"
+    },
+    {
+      "step": "base-ready",
+      "owner": "infrastructure",
+      "repository": "GerenciamentoMecanicaInfraestrutura",
+      "run_id": 52366392150,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "readiness.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": false,
+      "skipped_jobs": [],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52366392150"
+    },
+    {
+      "step": "applications-ready",
+      "owner": "infrastructure",
+      "repository": "GerenciamentoMecanicaInfraestrutura",
+      "run_id": 52366846152,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "readiness.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": false,
+      "skipped_jobs": [],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52366846152"
+    },
+    {
+      "step": "atendimento",
+      "owner": "atendimento",
+      "repository": "GerenciamentoMecanicaAtendimento",
+      "run_id": 52364007788,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "schema-readiness.json",
+        "service-deploy.json"
+      ],
+      "result": null,
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "deploy / Validate namespace authorization with the deploy role",
+        "deploy / resources_plan",
+        "deploy / resources_approval",
+        "deploy / resources_apply",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaAtendimento/actions/runs/52364007788"
+    },
+    {
+      "step": "data-ready",
+      "owner": "infrastructure",
+      "repository": "GerenciamentoMecanicaInfraestrutura",
+      "run_id": 52366656446,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "readiness.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": false,
+      "skipped_jobs": [],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52366656446"
+    },
+    {
+      "step": "database",
+      "owner": "database",
+      "repository": "GerenciamentoMecanicaBancoDados",
+      "run_id": 52362244589,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "database-readiness.json"
+      ],
+      "result": null,
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaBancoDados/actions/runs/52362244589"
+    },
+    {
+      "step": "compositor",
+      "owner": "os",
+      "repository": "GerenciamentoMecanicaOS",
+      "run_id": 52366271041,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "service-deploy.json"
+      ],
+      "result": null,
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "deploy / Validate namespace authorization with the deploy role",
+        "deploy / resources_plan",
+        "deploy / resources_approval",
+        "deploy / resources_apply",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52366271041"
+    },
+    {
+      "step": "email",
+      "owner": "serverless",
+      "repository": "GerenciamentoMecanicaServerless",
+      "run_id": 52362862894,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "serverless-deploy.json"
+      ],
+      "result": null,
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "publish-auth",
+        "provision-auth",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaServerless/actions/runs/52362862894"
+    },
+    {
+      "step": "gateway",
+      "owner": "infrastructure",
+      "repository": "GerenciamentoMecanicaInfraestrutura",
+      "run_id": 52367034717,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "gateway-readiness.json"
+      ],
+      "result": null,
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52367034717"
+    },
+    {
+      "step": "public-ready",
+      "owner": "infrastructure",
+      "repository": "GerenciamentoMecanicaInfraestrutura",
+      "run_id": 52372533186,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "readiness.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": false,
+      "skipped_jobs": [],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52372533186"
+    },
+    {
+      "step": "catalogo-estoque",
+      "owner": "catalogo-estoque",
+      "repository": "GerenciamentoMecanicaCatalogoEstoque",
+      "run_id": 52364029819,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "owner-data-readiness.json",
+        "schema-readiness.json",
+        "service-deploy.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "deploy / Validate namespace authorization with the deploy role",
+        "deploy / resources_plan",
+        "deploy / resources_approval",
+        "deploy / resources_apply",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaCatalogoEstoque/actions/runs/52364029819"
+    },
+    {
+      "step": "os",
+      "owner": "os",
+      "repository": "GerenciamentoMecanicaOS",
+      "run_id": 52364018830,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "owner-data-readiness.json",
+        "schema-readiness.json",
+        "service-deploy.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "deploy / Validate namespace authorization with the deploy role",
+        "deploy / resources_plan",
+        "deploy / resources_approval",
+        "deploy / resources_apply",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52364018830"
+    },
+    {
+      "step": "pagamento",
+      "owner": "pagamento",
+      "repository": "GerenciamentoMecanicaPagamento",
+      "run_id": 52362934797,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "owner-data-readiness.json",
+        "service-deploy.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": true,
+      "skipped_jobs": [
+        "deploy / Validate namespace authorization with the deploy role",
+        "deploy / resources_plan",
+        "deploy / resources_approval",
+        "deploy / resources_apply",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaPagamento/actions/runs/52362934797"
+    },
+    {
+      "step": "resources-catalogo-estoque",
+      "owner": "catalogo-estoque",
+      "repository": "GerenciamentoMecanicaCatalogoEstoque",
+      "run_id": 52362266189,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "owner-data-readiness.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": false,
+      "skipped_jobs": [
+        "deploy / Validate namespace authorization with the deploy role",
+        "deploy / Publish and roll out by digest",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaCatalogoEstoque/actions/runs/52362266189"
+    },
+    {
+      "step": "resources-os",
+      "owner": "os",
+      "repository": "GerenciamentoMecanicaOS",
+      "run_id": 52362254756,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "owner-data-readiness.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": false,
+      "skipped_jobs": [
+        "deploy / Validate namespace authorization with the deploy role",
+        "deploy / Publish and roll out by digest",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52362254756"
+    },
+    {
+      "step": "resources-pagamento",
+      "owner": "pagamento",
+      "repository": "GerenciamentoMecanicaPagamento",
+      "run_id": 52362276503,
+      "historical": false,
+      "status": "passed",
+      "identity": "matched",
+      "documents": [
+        "owner-data-readiness.json"
+      ],
+      "result": "ready",
+      "facts_match_checkpoint": false,
+      "skipped_jobs": [
+        "deploy / Validate namespace authorization with the deploy role",
+        "deploy / Publish and roll out by digest",
+        "release"
+      ],
+      "url": "https://github.com/pknfelps/GerenciamentoMecanicaPagamento/actions/runs/52362276503"
+    }
+  ],
+  "services": [
+    {
+      "component": "atendimento",
+      "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+      "commit": "67500799c57d05e8e0c11e3aec9cc2012e6ad271",
+      "deployment": "atendimento/atendimento",
+      "imageDigest": "sha256:41582e7963c5f77bf3a9cf53b069e5f4b784f68b1cfdd06e0d62b1812ce7546d",
+      "deploymentRevision": "1",
+      "workflowRun": "https://github.com/pknfelps/GerenciamentoMecanicaAtendimento/actions/runs/52364007788/attempts/1",
+      "ci": {
+        "run": "https://github.com/pknfelps/GerenciamentoMecanicaAtendimento/actions/runs/52307207615/attempts/1",
+        "testedCommit": "7ff70d8dc8e0178b9d5adf062df007c29e07c4b4",
+        "pullRequest": 26,
+        "coverageReport": "https://github.com/pknfelps/GerenciamentoMecanicaAtendimento/actions/runs/52307207615/artifacts/18056085422",
+        "lineCoverage": 92.2,
+        "testsPassed": 211,
+        "qualityGate": "passed"
+      },
+      "rollout": "verified"
+    },
+    {
+      "component": "os",
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "commit": "920ca2ba2e04214ce8f276d22bf3142d618ec4d0",
+      "deployment": "os/os",
+      "imageDigest": "sha256:4b6b37de23bcd0cc124fa6f8cc63d9e97ff0767974f3df0653f1b5ed8324d3a5",
+      "deploymentRevision": "1",
+      "workflowRun": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52364018830/attempts/1",
+      "ci": {
+        "run": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52307176171/attempts/1",
+        "testedCommit": "9037a73e8b6a4c864fc74e87925f14650c32eb4f",
+        "pullRequest": 29,
+        "coverageReport": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52307176171/artifacts/18055006951",
+        "lineCoverage": 89.69,
+        "testsPassed": 286,
+        "qualityGate": "passed"
+      },
+      "rollout": "verified"
+    },
+    {
+      "component": "compositor",
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "commit": "920ca2ba2e04214ce8f276d22bf3142d618ec4d0",
+      "deployment": "compositor/compositor",
+      "imageDigest": "sha256:53b1d0b474bd0e6f7341ea1a76433e0ed8836478b9164f84c0a150b7e76ddab0",
+      "deploymentRevision": "1",
+      "workflowRun": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52366271041/attempts/1",
+      "ci": {
+        "run": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52307176171/attempts/1",
+        "testedCommit": "9037a73e8b6a4c864fc74e87925f14650c32eb4f",
+        "pullRequest": 29,
+        "coverageReport": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52307176171/artifacts/18055006951",
+        "lineCoverage": 89.69,
+        "testsPassed": 286,
+        "qualityGate": "passed"
+      },
+      "rollout": "verified"
+    },
+    {
+      "component": "catalogo-estoque",
+      "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+      "commit": "6077fa29757891647e1d9e0b77076f1d066d5046",
+      "deployment": "catalogo-estoque/catalogo-estoque",
+      "imageDigest": "sha256:135e5054320442172f8292314a5cb23b2c38905ef0a157667a6e97bdd118f1a7",
+      "deploymentRevision": "1",
+      "workflowRun": "https://github.com/pknfelps/GerenciamentoMecanicaCatalogoEstoque/actions/runs/52364029819/attempts/1",
+      "ci": {
+        "run": "https://github.com/pknfelps/GerenciamentoMecanicaCatalogoEstoque/actions/runs/52307240524/attempts/1",
+        "testedCommit": "b040e9a2a33a1b69b1eda39003c6f79c4bec3e06",
+        "pullRequest": 26,
+        "coverageReport": "https://github.com/pknfelps/GerenciamentoMecanicaCatalogoEstoque/actions/runs/52307240524/artifacts/18054362832",
+        "lineCoverage": 87.27,
+        "testsPassed": 179,
+        "qualityGate": "passed"
+      },
+      "rollout": "verified"
+    },
+    {
+      "component": "pagamento",
+      "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+      "commit": "fb59f65b86a895d598a8dba8ace26c54dc85dae6",
+      "deployment": "pagamento/pagamento",
+      "imageDigest": "sha256:73dbfbbff530685fbbfb7467d3d3a8a31f02ff5c388ab122927b5872cecffba6",
+      "deploymentRevision": "2",
+      "workflowRun": "https://github.com/pknfelps/GerenciamentoMecanicaPagamento/actions/runs/52601660520/attempts/1",
+      "ci": {
+        "run": "https://github.com/pknfelps/GerenciamentoMecanicaPagamento/actions/runs/52410924781/attempts/2",
+        "testedCommit": "76ac773ee9b1342d1914a8bd2ece0bedfc9a591b",
+        "pullRequest": 32,
+        "coverageReport": "https://github.com/pknfelps/GerenciamentoMecanicaPagamento/actions/runs/52410924781/artifacts/18099715058",
+        "lineCoverage": 86.92,
+        "testsPassed": 355,
+        "qualityGate": "passed"
+      },
+      "rollout": "verified"
+    }
+  ],
+  "coverageInputCorrespondence": [
+    {
+      "component": "atendimento",
+      "coverageTestedRevision": "7ff70d8dc8e0178b9d5adf062df007c29e07c4b4",
+      "previouslyComparedCandidate": "b8ee1bedbc82c0e33b91619e2a5a8fcfe90875cc",
+      "candidateAtPreparation": "eb77851af96c851fdac52d2f9ed4cef04ca26c0a",
+      "additionalChangedPaths": [
+        "README.md",
+        "docs/evidencias/req-06-08-cobertura-atual.json",
+        "docs/evidencias/req-06-08-cobertura-atual.md"
+      ],
+      "coverageInputsStillEqual": true
+    },
+    {
+      "component": "os",
+      "coverageTestedRevision": "9037a73e8b6a4c864fc74e87925f14650c32eb4f",
+      "previouslyComparedCandidate": "9eb04010a1cde7d238f5cb0150100f3c89d40ef2",
+      "candidateAtPreparation": "e6289805e0598a7c4f2b75574b4c1b0a69d921c8",
+      "additionalChangedPaths": [
+        "README.md",
+        "docs/evidencias/req-06-08-cobertura-atual.json",
+        "docs/evidencias/req-06-08-cobertura-atual.md"
+      ],
+      "coverageInputsStillEqual": true
+    },
+    {
+      "component": "catalogo-estoque",
+      "coverageTestedRevision": "b040e9a2a33a1b69b1eda39003c6f79c4bec3e06",
+      "previouslyComparedCandidate": "dee870045e8a3967501b6056c390ef0c1c6e0868",
+      "candidateAtPreparation": "b7695852e94107a1c096a980a31c7fac3e065fed",
+      "additionalChangedPaths": [
+        "README.md",
+        "docs/evidencias/req-06-08-cobertura-atual.json",
+        "docs/evidencias/req-06-08-cobertura-atual.md"
+      ],
+      "coverageInputsStillEqual": true
+    },
+    {
+      "component": "pagamento",
+      "coverageTestedRevision": "946cca5d06ba5d97238c7b12bf248737d4efccfb",
+      "previouslyComparedCandidate": "fb59f65b86a895d598a8dba8ace26c54dc85dae6",
+      "candidateAtPreparation": "7f355d40e7afdf0f3576fddab742a13fffe2daf8",
+      "additionalChangedPaths": [
+        "README.md",
+        "docs/evidencias/req-06-08-cobertura-atual.json",
+        "docs/evidencias/req-06-08-cobertura-atual.md"
+      ],
+      "coverageInputsStillEqual": true
+    }
+  ],
+  "bdd": {
+    "runId": 52976524093,
+    "artifactId": 18334503234,
+    "sourceZipSha256": "d1313d978211693a80f5d0d118a8a195eeda037fc158e3c636e5fc7336759e2e",
+    "suiteRevision": "2e21cf07405bbc790d0d16871832d56dd728961f",
+    "serviceRevisions": {
+      "Atendimento": "67500799c57d05e8e0c11e3aec9cc2012e6ad271",
+      "OS e compositor": "920ca2ba2e04214ce8f276d22bf3142d618ec4d0",
+      "Catálogo e Estoque": "6077fa29757891647e1d9e0b77076f1d066d5046",
+      "Pagamento": "fb59f65b86a895d598a8dba8ace26c54dc85dae6",
+      "Gateway": "3c6a388e2d36eeea11433309f4d0ddb4ef0602ce"
+    },
+    "counters": {
+      "total": "2",
+      "executed": "2",
+      "passed": "2",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "scenarios": [
+      {
+        "name": "ClienteRecusaOOrcamentoEAOSEEncerradaSemCobranca",
+        "outcome": "Passed",
+        "duration": "00:00:03.9223240"
+      },
+      {
+        "name": "ClienteAprovaOOrcamentoPagaOReparoERecebeOVeiculo",
+        "outcome": "Passed",
+        "duration": "00:00:10.0272190"
+      }
+    ],
+    "paymentProvider": "WireMock synthetic simulator; not a new real Mercado Pago charge"
+  },
+  "stagingRestoration": {
+    "at": "2026-12-31T14:09:23.066527+00:00",
+    "original_payment_env_restored": true,
+    "bdd_namespace_absent": true,
+    "bdd_github_secrets_absent": 4,
+    "original_github_variables_restored": 7,
+    "bdd_runner_absent": true,
+    "bdd_runner_label_absent": true,
+    "payment_revision_before": "3",
+    "payment_revision_after": "4",
+    "hom_destroyed": false
+  },
+  "isolatedRollout": {
+    "run_id": 52601660520,
+    "result": "passed",
+    "independent_rollout": true,
+    "other_deployments_unchanged": 4,
+    "owner_readiness_checks_passed": 6,
+    "network_policies_unchanged": true
+  },
+  "discard": {
+    "at": "2026-12-31T18:51:55.728632+00:00",
+    "environment": "hom",
+    "region": "us-east-1",
+    "outcome": "environment-removed-persistent-boundaries-preserved",
+    "continuation_type": "administrative-closure-plus-owner-workflows",
+    "original_controller_not_relabelled_success": true,
+    "base_run": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/53003425614",
+    "database_run": "https://github.com/pknfelps/GerenciamentoMecanicaBancoDados/actions/runs/53001027176",
+    "base_final_checks": 13,
+    "verified_gate_artifacts": 6,
+    "active_workflows": 0,
+    "hom_lock_absent": true,
+    "terraform_locks_absent": true,
+    "hom_states_without_managed_resources": 6,
+    "bootstrap_roles_preserved": 40,
+    "bootstrap_policies_preserved": 56,
+    "inline_policies_preserved": 81,
+    "policy_attachments_preserved": 62,
+    "versioned_buckets_preserved": 2,
+    "ecr_repositories_preserved": 6,
+    "ecr_image_records": 129,
+    "tested_digests_preserved": [
+      {
+        "component": "atendimento",
+        "digest": "sha256:41582e7963c5f77bf3a9cf53b069e5f4b784f68b1cfdd06e0d62b1812ce7546d",
+        "preserved": true
+      },
+      {
+        "component": "catalogo-estoque",
+        "digest": "sha256:135e5054320442172f8292314a5cb23b2c38905ef0a157667a6e97bdd118f1a7",
+        "preserved": true
+      },
+      {
+        "component": "compositor",
+        "digest": "sha256:53b1d0b474bd0e6f7341ea1a76433e0ed8836478b9164f84c0a150b7e76ddab0",
+        "preserved": true
+      },
+      {
+        "component": "os",
+        "digest": "sha256:4b6b37de23bcd0cc124fa6f8cc63d9e97ff0767974f3df0653f1b5ed8324d3a5",
+        "preserved": true
+      },
+      {
+        "component": "pagamento",
+        "digest": "sha256:73dbfbbff530685fbbfb7467d3d3a8a31f02ff5c388ab122927b5872cecffba6",
+        "preserved": true
+      }
+    ],
+    "artifact_current_objects": 205,
+    "sam_object_versions": 66,
+    "current_cycle_changeset_versions_verified": 2,
+    "synthetic_bdd_secrets_pending_deletion": 2,
+    "historical_ssm_attempt_records_retained": 16,
+    "newrelic_state_resources": 39,
+    "newrelic_verification_scope": "Shared Terraform state/version unchanged since before discard; AWS integration IAM and Secret preserved. No fresh direct New Relic API/browser drift audit.",
+    "persistentSecretMetadataCount": 4,
+    "laterSourceCorrection": {
+      "repository": "pknfelps/GerenciamentoMecanicaServerless",
+      "integratedRevision": "45301cd2fce9079b9e2ff9aee7a54e2b3d66fc6f",
+      "description": "confirm-email/release fixed after this historical audit; no new remote destruction run; remaining remote proof waived by user"
+    },
+    "originalControllerRun": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52985601159",
+    "originalControllerResult": "blocked; not relabelled success"
+  },
+  "discardContinuation": [
+    {
+      "step": "email-prereqs",
+      "workflow": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52997014745"
+    },
+    {
+      "step": "email",
+      "workflow": "https://github.com/pknfelps/GerenciamentoMecanicaServerless/actions/runs/52997212232"
+    },
+    {
+      "step": "email-removed",
+      "workflow": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/52998162051"
+    },
+    {
+      "step": "resources-os",
+      "workflow": "https://github.com/pknfelps/GerenciamentoMecanicaOS/actions/runs/52998402491"
+    },
+    {
+      "step": "resources-catalogo-estoque",
+      "workflow": "https://github.com/pknfelps/GerenciamentoMecanicaCatalogoEstoque/actions/runs/52999334171"
+    },
+    {
+      "step": "resources-pagamento",
+      "workflow": "https://github.com/pknfelps/GerenciamentoMecanicaPagamento/actions/runs/53000185077"
+    },
+    {
+      "step": "database",
+      "workflow": "https://github.com/pknfelps/GerenciamentoMecanicaBancoDados/actions/runs/53001027176"
+    },
+    {
+      "step": "base",
+      "workflow": "https://github.com/pknfelps/GerenciamentoMecanicaInfraestrutura/actions/runs/53003425614"
+    }
+  ],
+  "contracts": {
+    "version": "fase4-2026-12-27-rc1",
+    "sha256": "be7485f70b19c6f82fe53223e6e23b970efccbb469a16b550e70caca6c2c0bd3",
+    "operations": 43,
+    "status": "candidate-not-final-release",
+    "postmanContractLockMatches": true,
+    "swaggerUrl": "https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/",
+    "freshRemoteCheck": false
+  },
+  "publication": {
+    "authorized": false,
+    "tagCreated": false,
+    "releaseCreated": false,
+    "uploaded": false,
+    "finalLinksPending": true
+  },
+  "limits": [
+    "No new application/BDD execution, CI query, workflow dispatch, AWS/New Relic query, deployment or payment during preparation.",
+    "Historical deployed/tested revisions are retained; candidate documentation commits are not new deploys.",
+    "Hom discarded; no live Gateway URL provided as available.",
+    "Remaining remote acceptance requiring reprovisioning formally waived by user; never reported as executed.",
+    "New Relic preservation limited to shared state/version and AWS integration metadata; no fresh direct drift audit."
+  ],
+  "assets": [
+    {
+      "file": "evidence-hom-cycle-2026-12-31.zip",
+      "sha256": "3a83dffc1e8bfca037c212fa509d5e99bec2ee4c380d7bd4d253f79067054d5e",
+      "bytes": 71076,
+      "entries": 64,
+      "repository": "pknfelps/GerenciamentoMecanicaInfraestrutura",
+      "kind": "cycle",
+      "localPath": "artifacts/req-08-12/release-assets/evidence-hom-cycle-2026-12-31.zip",
+      "releaseUrl": null,
+      "downloadUrl": null,
+      "publication": "pending-authorization"
+    },
+    {
+      "file": "evidence-atendimento-hom-2026-12-31.zip",
+      "sha256": "28dc1c3ae41fbefcc9e38c051a0f418461ed7e3841ebe1e0f0fc4111778ddcda",
+      "bytes": 4168,
+      "entries": 6,
+      "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+      "kind": "service-delivery",
+      "localPath": "artifacts/req-08-12/release-assets/evidence-atendimento-hom-2026-12-31.zip",
+      "releaseUrl": null,
+      "downloadUrl": null,
+      "publication": "pending-authorization"
+    },
+    {
+      "file": "coverage-atendimento-7ff70d8dc8e0178b9d5adf062df007c29e07c4b4.zip",
+      "sha256": "e081eb8fd3da39058ff4375b91ba9a3e5d77cf2793d5a8803dd23ab626f1ce28",
+      "bytes": 213791,
+      "repository": "pknfelps/GerenciamentoMecanicaAtendimento",
+      "kind": "coverage",
+      "localPath": "artifacts/req-06-08/release-assets/coverage-atendimento-7ff70d8dc8e0178b9d5adf062df007c29e07c4b4.zip",
+      "releaseUrl": null,
+      "downloadUrl": null,
+      "publication": "pending-authorization"
+    },
+    {
+      "file": "evidence-os-hom-2026-12-31.zip",
+      "sha256": "7661765808e684df60c816c645261f9aa1cfb7507cf3ed8a1804206dfeaa95c9",
+      "bytes": 5617,
+      "entries": 8,
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "kind": "service-delivery",
+      "localPath": "artifacts/req-08-12/release-assets/evidence-os-hom-2026-12-31.zip",
+      "releaseUrl": null,
+      "downloadUrl": null,
+      "publication": "pending-authorization"
+    },
+    {
+      "file": "coverage-os-9037a73e8b6a4c864fc74e87925f14650c32eb4f.zip",
+      "sha256": "c805afefda0aa6580885782c59551eb2806502a8dfacd04710634a30bce4e538",
+      "bytes": 521002,
+      "repository": "pknfelps/GerenciamentoMecanicaOS",
+      "kind": "coverage",
+      "localPath": "artifacts/req-06-08/release-assets/coverage-os-9037a73e8b6a4c864fc74e87925f14650c32eb4f.zip",
+      "releaseUrl": null,
+      "downloadUrl": null,
+      "publication": "pending-authorization"
+    },
+    {
+      "file": "evidence-catalogo-estoque-hom-2026-12-31.zip",
+      "sha256": "e042422a0eb4abbca6804b420f774c81e90a9e1de7730ef60d537976bf1e8794",
+      "bytes": 4227,
+      "entries": 6,
+      "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+      "kind": "service-delivery",
+      "localPath": "artifacts/req-08-12/release-assets/evidence-catalogo-estoque-hom-2026-12-31.zip",
+      "releaseUrl": null,
+      "downloadUrl": null,
+      "publication": "pending-authorization"
+    },
+    {
+      "file": "coverage-catalogo-estoque-b040e9a2a33a1b69b1eda39003c6f79c4bec3e06.zip",
+      "sha256": "4356ea0a76cbc1e0a6120717ccca2e9c5fda5f73d8ce04ae832088ce8f92beeb",
+      "bytes": 253311,
+      "repository": "pknfelps/GerenciamentoMecanicaCatalogoEstoque",
+      "kind": "coverage",
+      "localPath": "artifacts/req-06-08/release-assets/coverage-catalogo-estoque-b040e9a2a33a1b69b1eda39003c6f79c4bec3e06.zip",
+      "releaseUrl": null,
+      "downloadUrl": null,
+      "publication": "pending-authorization"
+    },
+    {
+      "file": "evidence-pagamento-hom-2026-12-31.zip",
+      "sha256": "f995df9ba8901d36f23b8552d80edd06cd7d50ea5b8de2f8a436f00922fecd30",
+      "bytes": 4099,
+      "entries": 6,
+      "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+      "kind": "service-delivery",
+      "localPath": "artifacts/req-08-12/release-assets/evidence-pagamento-hom-2026-12-31.zip",
+      "releaseUrl": null,
+      "downloadUrl": null,
+      "publication": "pending-authorization"
+    },
+    {
+      "file": "coverage-pagamento-946cca5d06ba5d97238c7b12bf248737d4efccfb.zip",
+      "sha256": "6dda63ac7e9121721d2e05bbb670e7847b9786ef5904d5dde91336e9a2279ede",
+      "bytes": 430689,
+      "repository": "pknfelps/GerenciamentoMecanicaPagamento",
+      "kind": "coverage",
+      "localPath": "artifacts/req-06-08/release-assets/coverage-pagamento-946cca5d06ba5d97238c7b12bf248737d4efccfb.zip",
+      "releaseUrl": null,
+      "downloadUrl": null,
+      "publication": "pending-authorization"
+    }
+  ],
+  "localValidation": "See req-08-12-validacao.json after local validation; not a new remote execution."
+}
