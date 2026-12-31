@@ -94,3 +94,7 @@ O contrato atual da [CI de cobertura](../../.github/workflows/reusable-dotnet-co
 As referências apontam para o código dos workflows, não para uma execução consultada nesta tarefa. A revisão reutilizável efetivamente fixada pelo serviço deve ser registrada na entrega. Preservar os relatórios na release resolve a retenção limitada de Actions; um link expirado deve ficar como pendência até existir evidência acessível.
 
 A [coleção Postman central](../../postman/README.md) possui aceite histórico integrado de 61 requisições e lock ativo vinculado ao candidato. O [Swagger público](https://pknfelps.github.io/GerenciamentoMecanicaInfraestrutura/) publica esse mesmo contrato em modo de consulta. O vínculo final às releases, a preservação dos relatórios e o aceite do ciclo da entrega continuam pendentes; resultados históricos não foram atribuídos aos commits atuais.
+
+## Pacotes preservados atuais — REQ-06-08
+
+[Manifesto atual](../evidencias/req-06-08-pacotes.json) e [proveniência/limites](../evidencias/req-06-08.md): quatro ZIPs baseados nas CIs preservadas, com 1.031 testes aprovados e cinco métricas de cobertura individuais acima de 80%, incluindo Compositor. Inputs de cobertura correspondem às develop candidatas; SHA realmente testado permanece explícito. O preparo é local e não constitui nova CI/deploy. A13 e os vínculos de release permanecem pendentes de publicação autorizada. Não é necessário novo Hom; aceites remotos que exigissem reprovisionar estão formalmente dispensados.
